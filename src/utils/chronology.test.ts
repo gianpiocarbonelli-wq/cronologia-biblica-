@@ -1,0 +1,217 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  extractVimeoId,
+  extractYouTubeId,
+  filterTimelineEvents,
+  formatItalianNumber,
+  inferWorldHistoryForEvent,
+  sortAndComputeTimeline,
+  toLinearYear,
+  validateImportedTimelineJson,
+} from './chronology';
+import { generateChronologyQuiz } from './quizGenerator';
+import { INITIAL_TIMELINE_EVENTS } from '../data/initialEvents';
+import type { TimelineEvent } from '../types/timeline';
+
+test('toLinearYear handles transition from 1 a.E.V. to 1 E.V. without year zero', () => {
+  assert.equal(toLinearYear('AEV', 4026), -4025);
+  assert.equal(toLinearYear('AEV', 1), 0);
+  assert.equal(toLinearYear('EV', 1), 1);
+  assert.equal(toLinearYear('EV', 1989), 1989);
+
+  // 4026 a.E.V. to 1989 E.V. = 6014 years
+  assert.equal(toLinearYear('EV', 1989) - toLinearYear('AEV', 4026), 6014);
+  // 455 a.E.V. to 29 E.V. = 483 years (69 weeks of years)
+  assert.equal(toLinearYear('EV', 29) - toLinearYear('AEV', 455), 483);
+});
+
+test('initial 18 events sort chronologically and compute exact historical intervals', () => {
+  const computed = sortAndComputeTimeline(INITIAL_TIMELINE_EVENTS);
+  assert.equal(computed.length, 18);
+  assert.equal(computed[0].id, 'creative-days');
+  assert.equal(computed[1].id, 'adam-creation');
+  assert.equal(computed[17].id, 'revelation-final-events');
+
+  const flood = computed.find((e) => e.id === 'flood-start');
+  assert.ok(flood);
+  assert.equal(flood.yearsFromAdam, 1656);
+
+  const abraham = computed.find((e) => e.id === 'abrahamic-covenant');
+  assert.ok(abraham);
+  assert.equal(abraham.yearsFromAdam, 2083);
+
+  const egyptDescent = computed.find((e) => e.id === 'isaac-jacob-egypt');
+  assert.ok(egyptDescent);
+  assert.equal(egyptDescent.yearsFromPrevious, 215);
+  assert.equal(egyptDescent.displayDate, '1918 – 1728 a.E.V.');
+
+  const exodus = computed.find((e) => e.id === 'exodus-law-covenant');
+  assert.ok(exodus);
+  assert.equal(exodus.yearsFromPrevious, 215); // 215 in Canaan + 215 in Egypt = 430
+
+  const promisedLand = computed.find((e) => e.id === 'promised-land-judges');
+  assert.ok(promisedLand);
+  assert.equal(promisedLand.yearsFromPrevious, 40);
+
+  const temple = computed.find((e) => e.id === 'solomon-temple');
+  assert.ok(temple);
+  assert.equal(temple.yearsFromPrevious, 439); // 479 total from Exodus
+
+  const division = computed.find((e) => e.id === 'kingdom-division');
+  assert.ok(division);
+  assert.equal(division.yearsFromPrevious, 37);
+
+  const desolation = computed.find((e) => e.id === 'jerusalem-desolation');
+  assert.ok(desolation);
+  assert.equal(desolation.yearsFromPrevious, 390);
+
+  const returnExile = computed.find((e) => e.id === 'return-from-exile');
+  assert.ok(returnExile);
+  assert.equal(returnExile.yearsFromPrevious, 70);
+
+  const walls = computed.find((e) => e.id === 'jerusalem-walls-rebuilt');
+  assert.ok(walls);
+  assert.equal(walls.yearsFromPrevious, 82);
+
+  const baptism = computed.find((e) => e.id === 'jesus-baptism');
+  assert.ok(baptism);
+  assert.equal(baptism.yearsFromPrevious, 483);
+
+  const revelation = computed.find((e) => e.id === 'revelation-writing');
+  assert.ok(revelation);
+  assert.equal(revelation.yearsFromPrevious, 67);
+
+  const modernRef = computed.find((e) => e.id === 'modern-chronological-reference');
+  assert.ok(modernRef);
+  assert.equal(modernRef.yearsFromAdam, 6014);
+});
+
+test('inserting new events in AEV or EV auto-reorders and recalculates surrounding intervals', () => {
+  const customAev: TimelineEvent = {
+    id: 'babel-peleg',
+    title: 'Divisione a Babele (Peleg)',
+    era: 'AEV',
+    year: 2269,
+    macroEpoch: 'Patriarchi e Legge',
+    shortDescription: 'Nascita di Peleg',
+    detailedDescription: 'Dettagli',
+    parallelInfo: '',
+    personalNotes: '',
+    color: 'bronze',
+    tags: [],
+    media: [],
+  };
+
+  const customEv: TimelineEvent = {
+    id: 'pentecost-33',
+    title: 'Morte, Risurrezione e Pentecoste',
+    era: 'EV',
+    year: 33,
+    macroEpoch: 'Era Messianica e Moderna',
+    shortDescription: '33 E.V.',
+    detailedDescription: 'Dettagli',
+    parallelInfo: '',
+    personalNotes: '',
+    color: 'lapis',
+    tags: [],
+    media: [],
+  };
+
+  const computed = sortAndComputeTimeline([
+    ...INITIAL_TIMELINE_EVENTS,
+    customEv,
+    customAev,
+  ]);
+
+  const idxPeleg = computed.findIndex((e) => e.id === 'babel-peleg');
+  const idxBabelPost = computed.findIndex((e) => e.id === 'postdiluvian-babel');
+  const idxAbraham = computed.findIndex((e) => e.id === 'abrahamic-covenant');
+  assert.equal(idxPeleg, idxBabelPost + 1);
+  assert.equal(idxAbraham, idxPeleg + 1);
+  assert.equal(computed[idxPeleg].yearsFromPrevious, 99); // 2368 -> 2269
+  assert.equal(computed[idxAbraham].yearsFromPrevious, 326); // 2269 -> 1943
+
+  const idxPentecost = computed.findIndex((e) => e.id === 'pentecost-33');
+  const idxBaptism = computed.findIndex((e) => e.id === 'jesus-baptism');
+  const idxRev = computed.findIndex((e) => e.id === 'revelation-writing');
+  assert.equal(idxPentecost, idxBaptism + 1);
+  assert.equal(idxRev, idxPentecost + 1);
+  assert.equal(computed[idxPentecost].yearsFromPrevious, 4); // 29 -> 33
+  assert.equal(computed[idxRev].yearsFromPrevious, 63); // 33 -> 96
+
+  // Check world history inference for custom 33 E.V. event
+  const inferred = inferWorldHistoryForEvent(computed[idxPentecost]);
+  assert.equal(inferred.civilization, 'Impero Romano');
+});
+
+test('search and filtering work across parallelInfo, worldHistory, notes, tags, and macroEpoch', () => {
+  const computed = sortAndComputeTimeline(INITIAL_TIMELINE_EVENTS);
+
+  const byParallel = filterTimelineEvents(computed, {
+    query: 'masoretico',
+    macroEpoch: 'ALL',
+    tagLabel: 'ALL',
+  });
+  assert.ok(byParallel.length >= 2);
+
+  const byArchaeology = filterTimelineEvents(computed, {
+    query: 'Cilindro di Ciro',
+    macroEpoch: 'ALL',
+    tagLabel: 'ALL',
+  });
+  assert.equal(byArchaeology.length, 1);
+  assert.equal(byArchaeology[0].id, 'return-from-exile');
+
+  const byEpoch = filterTimelineEvents(computed, {
+    query: '',
+    macroEpoch: 'Regni ed Esilio',
+    tagLabel: 'ALL',
+  });
+  assert.equal(byEpoch.length, 5);
+
+  const byTag = filterTimelineEvents(computed, {
+    query: '',
+    macroEpoch: 'ALL',
+    tagLabel: 'Profezia',
+  });
+  assert.equal(byTag.length, 5);
+});
+
+test('video extractors, JSON validation, and dynamic quiz generator work cleanly', () => {
+  assert.equal(formatItalianNumber(6014), '6.014');
+  assert.equal(
+    extractYouTubeId('https://www.youtube.com/watch?v=dQw4w9WgXcQ'),
+    'dQw4w9WgXcQ'
+  );
+  assert.equal(extractYouTubeId('https://youtu.be/abc123XYZ'), 'abc123XYZ');
+  assert.equal(extractVimeoId('https://vimeo.com/76979871'), '76979871');
+  assert.equal(
+    extractVimeoId('https://player.vimeo.com/video/76979871'),
+    '76979871'
+  );
+  assert.equal(extractYouTubeId('https://example.com/video'), null);
+
+  const badJson = validateImportedTimelineJson({ events: [] });
+  assert.equal(badJson.ok, false);
+
+  const goodJson = validateImportedTimelineJson({
+    events: INITIAL_TIMELINE_EVENTS,
+  });
+  assert.equal(goodJson.ok, true);
+
+  const computed = sortAndComputeTimeline(INITIAL_TIMELINE_EVENTS);
+  const quiz = generateChronologyQuiz(computed, {
+    macroEpoch: 'Regni ed Esilio',
+    maxQuestions: 6,
+    seed: 101,
+  });
+  assert.equal(quiz.length, 6);
+  for (const q of quiz) {
+    assert.equal(q.macroEpoch, 'Regni ed Esilio');
+    assert.equal(q.options.length, 4);
+    assert.equal(new Set(q.options).size, 4);
+    assert.ok(q.correctIndex >= 0 && q.correctIndex < 4);
+    assert.ok(q.explanation.length > 10);
+  }
+});

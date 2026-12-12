@@ -1,0 +1,6 @@
+{
+  "name": "Cronologia Biblica Completa e Multimediale",
+  "description": "Linea del tempo interattiva, adattiva e multimediale della cronologia biblica da Genesi a Rivelazione con ricalcolo dinamico degli intervalli, note personali e backup JSON.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
