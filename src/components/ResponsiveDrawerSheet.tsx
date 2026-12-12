@@ -1,4 +1,4 @@
-import { useEffect, useId, type ReactNode } from 'react';
+import { useEffect, useId, useRef, type ReactNode } from 'react';
 import { X } from 'lucide-react';
 
 interface ResponsiveDrawerSheetProps {
@@ -67,6 +67,8 @@ export function ResponsiveDrawerSheet({
 }: ResponsiveDrawerSheetProps) {
   const titleId = useId();
   const layerId = useId();
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
 
   useEffect(() => {
     if (!isOpen) return;
@@ -79,7 +81,7 @@ export function ResponsiveDrawerSheet({
   useEffect(() => {
     if (!isOpen) return;
 
-    const entry = { id: layerId, onClose };
+    const entry = { id: layerId, onClose: () => onCloseRef.current() };
     escapeLayerStack.push(entry);
 
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -99,7 +101,7 @@ export function ResponsiveDrawerSheet({
         escapeLayerStack.splice(idx, 1);
       }
     };
-  }, [isOpen, layerId, onClose]);
+  }, [isOpen, layerId]);
 
   if (!isOpen) return null;
 

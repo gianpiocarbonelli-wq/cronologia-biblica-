@@ -241,7 +241,7 @@ export function TimelineEventDetails({
           <h3 className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#57534E] dark:text-[#9CA3AF]">
             Contesto Storico e Biblico
           </h3>
-          <p className="mt-2 max-w-prose text-sm leading-relaxed text-[#1C1917] dark:text-[#E5E7EB]">
+          <p className="mt-2 max-w-prose break-words text-sm leading-relaxed text-[#1C1917] dark:text-[#E5E7EB]">
             {event.detailedDescription || event.shortDescription}
           </p>
           {event.scriptureRefs && (
@@ -409,7 +409,7 @@ export function TimelineEventDetails({
           <button
             type="button"
             onClick={() => onEdit(event)}
-            className="inline-flex min-h-[32px] items-center gap-1 text-xs font-medium text-[#1E3A8A] hover:underline dark:text-[#93C5FD] cursor-pointer"
+            className="inline-flex min-h-[36px] items-center gap-1 text-xs font-medium text-[#1E3A8A] hover:underline dark:text-[#93C5FD] cursor-pointer"
           >
             <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
             <span>Modifica etichette e colore</span>
@@ -422,14 +422,14 @@ export function TimelineEventDetails({
         aria-label="Multimedia e link"
         className="rounded-lg border border-[#E5DFD3] bg-[#FFFFFF] p-4 dark:border-[#2A313C] dark:bg-[#161B22]"
       >
-        <div className="flex items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <h3 className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#57534E] dark:text-[#9CA3AF]">
             Multimedia e Link
           </h3>
           <button
             type="button"
             onClick={() => onEdit(event)}
-            className="inline-flex min-h-[32px] items-center gap-1 text-xs font-medium text-[#1E3A8A] hover:underline dark:text-[#93C5FD] cursor-pointer"
+            className="inline-flex min-h-[36px] items-center gap-1 text-xs font-medium text-[#1E3A8A] hover:underline dark:text-[#93C5FD] cursor-pointer"
           >
             <Plus className="h-3.5 w-3.5" aria-hidden="true" />
             <span>Gestisci media</span>

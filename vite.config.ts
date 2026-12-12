@@ -15,6 +15,7 @@ export default defineConfig(() => {
         includeAssets: ['apple-touch-icon.png', 'icon.svg'],
         manifest: {
           id: '/cronologia-biblica-/',
+          lang: 'it',
           name: 'Cronologia Biblica Completa e Multimediale',
           short_name: 'CronoBibbia',
           description:
@@ -26,19 +27,19 @@ export default defineConfig(() => {
           scope: '/cronologia-biblica-/',
           icons: [
             {
-              src: '/pwa-192x192.png',
+              src: 'pwa-192x192.png',
               sizes: '192x192',
               type: 'image/png',
               purpose: 'any',
             },
             {
-              src: '/pwa-512x512.png',
+              src: 'pwa-512x512.png',
               sizes: '512x512',
               type: 'image/png',
               purpose: 'any',
             },
             {
-              src: '/pwa-maskable-512x512.png',
+              src: 'pwa-maskable-512x512.png',
               sizes: '512x512',
               type: 'image/png',
               purpose: 'maskable',

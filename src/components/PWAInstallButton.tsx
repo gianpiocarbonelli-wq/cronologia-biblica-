@@ -10,11 +10,14 @@ export function PWAInstallButton() {
     if (!showIOSGuide) return;
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
+        e.preventDefault();
+        e.stopPropagation();
+        e.stopImmediatePropagation();
         setShowIOSGuide(false);
       }
     };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
+    window.addEventListener('keydown', handleKeyDown, true);
+    return () => window.removeEventListener('keydown', handleKeyDown, true);
   }, [showIOSGuide]);
 
   if (isInstalled) {
@@ -31,8 +34,8 @@ export function PWAInstallButton() {
         className="inline-flex min-h-[38px] items-center gap-1.5 rounded-md border border-[#1E3A8A]/30 bg-[#1E3A8A]/10 px-2.5 sm:px-3 py-2 text-xs sm:text-sm font-semibold text-[#1E3A8A] hover:bg-[#1E3A8A]/15 dark:border-[#D97706]/40 dark:bg-[#D97706]/15 dark:text-[#FCD34D] dark:hover:bg-[#D97706]/25 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
       >
         <Download className="h-4 w-4 shrink-0" aria-hidden="true" />
-        <span className="hidden xs:inline">Installa App</span>
-        <span className="xs:hidden">Installa</span>
+        <span className="hidden sm:inline">Installa App</span>
+        <span className="sm:hidden">Installa</span>
       </button>
     );
   }
