@@ -17,12 +17,12 @@ export function HeroOverview({ totalEvents, filteredCount }: HeroOverviewProps) 
     >
       <div className="mx-auto max-w-[1280px] px-4 py-7 sm:px-6 lg:px-8 lg:py-8">
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 lg:items-stretch">
-          <div className="lg:col-span-7 flex flex-col justify-between gap-6">
+          <div className="min-w-0 lg:col-span-7 flex flex-col justify-between gap-6">
             <div>
               <p className="text-xs font-medium uppercase tracking-[0.18em] text-[#78350F] dark:text-[#FBBF24]">
                 Archivio Cronologico · Testo Masoretico e Storia Secolare
               </p>
-              <h1 className="mt-3 font-serif text-4xl font-semibold leading-[1.08] tracking-tight text-[#1C1917] dark:text-[#F3F0E8] sm:text-5xl [text-wrap:balance]">
+              <h1 className="mt-3 font-serif text-3xl font-semibold leading-[1.08] tracking-tight text-[#1C1917] dark:text-[#F3F0E8] sm:text-5xl [text-wrap:balance]">
                 Cronologia Biblica Completa e Multimediale
               </h1>
               <p className="mt-4 max-w-2xl text-[15px] sm:text-base leading-relaxed text-[#44403C] dark:text-[#CBD5E1]">
@@ -78,11 +78,11 @@ export function HeroOverview({ totalEvents, filteredCount }: HeroOverviewProps) 
             </dl>
           </div>
 
-          <figure className="lg:col-span-5 flex flex-col">
+          <figure className="min-w-0 lg:col-span-5 flex flex-col">
             <div className="relative flex-1 overflow-hidden rounded-lg border border-[#E5DFD3] dark:border-[#2A313C] bg-[#EBE6DF] dark:bg-[#161B22] min-h-[220px]">
               {!imgError ? (
                 <img
-                  src="/src/assets/images/archival_scroll_chronology_1797085622066.jpg"
+                  src={`${import.meta.env.BASE_URL}src/assets/images/archival_scroll_chronology_1797085622066.jpg`}
                   alt="Antichi rotoli manoscritti con calligrafia ebraica, sfera armillare in ottone e bussola storica su pietra calcarea"
                   referrerPolicy="no-referrer"
                   onError={() => setImgError(true)}

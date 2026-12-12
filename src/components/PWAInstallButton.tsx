@@ -1,10 +1,21 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Download, Share, Smartphone, X } from 'lucide-react';
 import { usePWAInstall } from '../hooks/usePWAInstall';
 
 export function PWAInstallButton() {
   const { isInstallable, isInstalled, isIOS, install } = usePWAInstall();
   const [showIOSGuide, setShowIOSGuide] = useState(false);
+
+  useEffect(() => {
+    if (!showIOSGuide) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setShowIOSGuide(false);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [showIOSGuide]);
 
   if (isInstalled) {
     return null;
@@ -17,10 +28,11 @@ export function PWAInstallButton() {
         onClick={() => {
           void install();
         }}
-        className="inline-flex items-center gap-1.5 rounded-md border border-[#1E3A8A]/30 bg-[#1E3A8A]/10 px-3 py-2 text-xs sm:text-sm font-semibold text-[#1E3A8A] hover:bg-[#1E3A8A]/15 dark:border-[#D97706]/40 dark:bg-[#D97706]/15 dark:text-[#FCD34D] dark:hover:bg-[#D97706]/25 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+        className="inline-flex min-h-[38px] items-center gap-1.5 rounded-md border border-[#1E3A8A]/30 bg-[#1E3A8A]/10 px-2.5 sm:px-3 py-2 text-xs sm:text-sm font-semibold text-[#1E3A8A] hover:bg-[#1E3A8A]/15 dark:border-[#D97706]/40 dark:bg-[#D97706]/15 dark:text-[#FCD34D] dark:hover:bg-[#D97706]/25 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
       >
         <Download className="h-4 w-4 shrink-0" aria-hidden="true" />
-        <span>Installa App</span>
+        <span className="hidden xs:inline">Installa App</span>
+        <span className="xs:hidden">Installa</span>
       </button>
     );
   }
@@ -31,15 +43,20 @@ export function PWAInstallButton() {
         <button
           type="button"
           onClick={() => setShowIOSGuide(true)}
-          className="inline-flex items-center gap-1.5 rounded-md border border-[#E5DFD3] bg-[#FFFFFF] px-3 py-2 text-xs font-semibold text-[#1C1917] hover:bg-[#F2EEE6] dark:border-[#2A313C] dark:bg-[#161B22] dark:text-[#F3F0E8] dark:hover:bg-[#212834] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+          className="inline-flex min-h-[38px] items-center gap-1.5 rounded-md border border-[#E5DFD3] bg-[#FFFFFF] px-2.5 sm:px-3 py-2 text-xs font-semibold text-[#1C1917] hover:bg-[#F2EEE6] dark:border-[#2A313C] dark:bg-[#161B22] dark:text-[#F3F0E8] dark:hover:bg-[#212834] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
         >
           <Smartphone className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-          <span>Installa su iOS</span>
+          <span>Installa iOS</span>
         </button>
 
         {showIOSGuide && (
           <div
-            className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4 backdrop-blur-[2px]"
+            onClick={(e) => {
+              if (e.target === e.currentTarget) {
+                setShowIOSGuide(false);
+              }
+            }}
+            className="fixed inset-0 z-[70] flex items-center justify-center bg-black/55 p-4 backdrop-blur-[2px]"
             role="dialog"
             aria-modal="true"
             aria-labelledby="ios-install-title"
@@ -90,7 +107,7 @@ export function PWAInstallButton() {
               <button
                 type="button"
                 onClick={() => setShowIOSGuide(false)}
-                className="mt-5 w-full rounded-md bg-[#1E3A8A] py-2 text-sm font-semibold text-white hover:bg-[#172E6E] dark:bg-[#D97706] dark:text-[#0D1117] cursor-pointer"
+                className="mt-5 min-h-[40px] w-full rounded-md bg-[#1E3A8A] py-2 text-sm font-semibold text-white hover:bg-[#172E6E] dark:bg-[#D97706] dark:text-[#0D1117] cursor-pointer"
               >
                 Ho capito
               </button>

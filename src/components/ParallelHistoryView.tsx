@@ -78,7 +78,7 @@ export function ParallelHistoryView({
       data-testid="parallel-history-view"
     >
       <div className="mb-6 flex flex-col gap-4 border-b border-[#E5DFD3] pb-5 dark:border-[#2A313C] lg:flex-row lg:items-end lg:justify-between">
-        <div>
+        <div className="min-w-0">
           <p className="text-xs font-medium uppercase tracking-[0.18em] text-[#78350F] dark:text-[#FBBF24]">
             Sincronismo Storico Comparato
           </p>
@@ -92,7 +92,7 @@ export function ParallelHistoryView({
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-1.5">
+        <div className="flex min-w-0 flex-wrap items-center gap-1.5">
           {CIV_FILTERS.map((f) => {
             const active = civFilter === f.id;
             return (
@@ -101,7 +101,7 @@ export function ParallelHistoryView({
                 type="button"
                 onClick={() => setCivFilter(f.id)}
                 aria-pressed={active}
-                className={`rounded-md px-2.5 py-1 text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                className={`min-h-[34px] rounded-md px-2.5 py-1 text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                   active
                     ? 'bg-[#1E3A8A] text-white dark:bg-[#D97706] dark:text-[#0D1117]'
                     : 'border border-[#E5DFD3] bg-[#FFFFFF] text-[#44403C] hover:border-[#B45309] dark:border-[#2A313C] dark:bg-[#161B22] dark:text-[#CBD5E1] dark:hover:border-[#D97706]'
@@ -136,10 +136,10 @@ export function ParallelHistoryView({
           {rows.map(({ event, world }) => (
             <article
               key={event.id}
-              className="grid grid-cols-1 gap-4 rounded-lg border border-[#E5DFD3] bg-[#FFFFFF] p-5 shadow-xs dark:border-[#2A313C] dark:bg-[#161B22] lg:grid-cols-12 lg:gap-6"
+              className="grid grid-cols-1 gap-4 rounded-lg border border-[#E5DFD3] bg-[#FFFFFF] p-4 sm:p-5 shadow-xs dark:border-[#2A313C] dark:bg-[#161B22] lg:grid-cols-12 lg:gap-6"
             >
               {/* Date & Era Column */}
-              <div className="border-b border-[#F2EEE6] pb-3 dark:border-[#212834] lg:col-span-2 lg:border-b-0 lg:border-r lg:pb-0 lg:pr-4">
+              <div className="min-w-0 border-b border-[#F2EEE6] pb-3 dark:border-[#212834] lg:col-span-2 lg:border-b-0 lg:border-r lg:pb-0 lg:pr-4">
                 <time className="block font-mono text-sm font-semibold tabular-nums text-[#1E3A8A] dark:text-[#93C5FD]">
                   {event.displayDate}
                 </time>
@@ -156,16 +156,16 @@ export function ParallelHistoryView({
               </div>
 
               {/* Biblical Event Column */}
-              <div className="lg:col-span-5">
+              <div className="min-w-0 lg:col-span-5">
                 <div className="flex items-start justify-between gap-2">
-                  <h3 className="font-serif text-xl font-semibold text-[#1C1917] dark:text-[#F3F0E8]">
+                  <h3 className="min-w-0 font-serif text-xl font-semibold text-[#1C1917] dark:text-[#F3F0E8] break-words">
                     {event.title}
                   </h3>
                   <button
                     type="button"
                     onClick={() => onEditEvent(event)}
                     aria-label={`Modifica "${event.title}"`}
-                    className="shrink-0 rounded p-1 text-[#57534E] hover:bg-[#F2EEE6] hover:text-[#1C1917] dark:text-[#9CA3AF] dark:hover:bg-[#212834] dark:hover:text-[#F3F0E8] cursor-pointer"
+                    className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded text-[#57534E] hover:bg-[#F2EEE6] hover:text-[#1C1917] dark:text-[#9CA3AF] dark:hover:bg-[#212834] dark:hover:text-[#F3F0E8] cursor-pointer"
                   >
                     <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
                   </button>
@@ -186,7 +186,7 @@ export function ParallelHistoryView({
               </div>
 
               {/* World History & Archaeology Column */}
-              <div className="rounded-md border border-[#EBE6DF] bg-[#FBF9F5] p-4 dark:border-[#2A313C] dark:bg-[#11161F] lg:col-span-5">
+              <div className="min-w-0 rounded-md border border-[#EBE6DF] bg-[#FBF9F5] p-4 dark:border-[#2A313C] dark:bg-[#11161F] lg:col-span-5">
                 <div className="text-xs font-semibold uppercase tracking-wider text-[#92400E] dark:text-[#FBBF24]">
                   {world.civilization}
                 </div>

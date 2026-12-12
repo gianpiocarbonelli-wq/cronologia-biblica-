@@ -71,7 +71,7 @@ export function WorkspaceToolbar({
       <div className="mx-auto max-w-[1280px] space-y-3.5 px-4 py-4 sm:px-6 lg:px-8">
         {/* Row 1: Search + View & Theme + Autosave */}
         <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-          <div className="relative flex-1 max-w-xl">
+          <div className="relative min-w-0 flex-1 max-w-xl">
             <label htmlFor="timeline-search" className="sr-only">
               Cerca in tutta la cronologia
             </label>
@@ -85,7 +85,7 @@ export function WorkspaceToolbar({
               value={searchQuery}
               onChange={(e) => onSearchChange(e.target.value)}
               placeholder="Cerca per titolo, data, scritture, testo masoretico, note o tag..."
-              className="w-full rounded-md border border-[#D6CEBE] bg-[#FBF9F5] py-2 pl-10 pr-10 text-sm text-[#1C1917] placeholder:text-[#78716C] focus:border-[#1E3A8A] focus:outline-none focus:ring-2 focus:ring-[#1E3A8A]/20 dark:border-[#2A313C] dark:bg-[#0D1117] dark:text-[#F3F0E8] dark:placeholder:text-[#6B7280] dark:focus:border-[#D97706] dark:focus:ring-[#D97706]/25"
+              className="w-full min-h-[40px] rounded-md border border-[#D6CEBE] bg-[#FBF9F5] py-2 pl-10 pr-10 text-sm text-[#1C1917] placeholder:text-[#78716C] focus:border-[#1E3A8A] focus:outline-none focus:ring-2 focus:ring-[#1E3A8A]/20 dark:border-[#2A313C] dark:bg-[#0D1117] dark:text-[#F3F0E8] dark:placeholder:text-[#6B7280] dark:focus:border-[#D97706] dark:focus:ring-[#D97706]/25"
             />
             {searchQuery && (
               <button
@@ -99,7 +99,7 @@ export function WorkspaceToolbar({
             )}
           </div>
 
-          <div className="flex flex-wrap items-center gap-2.5">
+          <div className="flex min-w-0 flex-wrap items-center gap-2.5">
             {/* Segmented Layout Switcher */}
             <div
               role="group"
@@ -110,7 +110,7 @@ export function WorkspaceToolbar({
                 type="button"
                 onClick={() => onLayoutChange('vertical')}
                 aria-pressed={layout === 'vertical'}
-                className={`inline-flex items-center gap-1.5 rounded px-2.5 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                className={`inline-flex min-h-[34px] items-center gap-1.5 rounded px-2.5 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                   layout === 'vertical'
                     ? 'bg-[#FFFFFF] text-[#1C1917] shadow-xs dark:bg-[#212834] dark:text-[#F3F0E8]'
                     : 'text-[#57534E] hover:text-[#1C1917] dark:text-[#9CA3AF] dark:hover:text-[#F3F0E8]'
@@ -123,7 +123,7 @@ export function WorkspaceToolbar({
                 type="button"
                 onClick={() => onLayoutChange('horizontal')}
                 aria-pressed={layout === 'horizontal'}
-                className={`inline-flex items-center gap-1.5 rounded px-2.5 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                className={`inline-flex min-h-[34px] items-center gap-1.5 rounded px-2.5 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                   layout === 'horizontal'
                     ? 'bg-[#FFFFFF] text-[#1C1917] shadow-xs dark:bg-[#212834] dark:text-[#F3F0E8]'
                     : 'text-[#57534E] hover:text-[#1C1917] dark:text-[#9CA3AF] dark:hover:text-[#F3F0E8]'
@@ -143,7 +143,7 @@ export function WorkspaceToolbar({
                   ? 'Attiva modalità scura'
                   : 'Attiva modalità chiara'
               }
-              className="inline-flex items-center gap-1.5 rounded-md border border-[#E5DFD3] bg-[#FBF9F5] px-3 py-1.5 text-xs font-medium text-[#1C1917] hover:bg-[#F2EEE6] dark:border-[#2A313C] dark:bg-[#0D1117] dark:text-[#F3F0E8] dark:hover:bg-[#212834] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              className="inline-flex min-h-[36px] items-center gap-1.5 rounded-md border border-[#E5DFD3] bg-[#FBF9F5] px-3 py-1.5 text-xs font-medium text-[#1C1917] hover:bg-[#F2EEE6] dark:border-[#2A313C] dark:bg-[#0D1117] dark:text-[#F3F0E8] dark:hover:bg-[#212834] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
               {theme === 'light' ? (
                 <>
@@ -173,7 +173,7 @@ export function WorkspaceToolbar({
 
         {/* Row 2: Macro-Epoch Filter Tabs + Utility Actions */}
         <div className="flex flex-col gap-2.5 border-t border-[#EBE6DF] pt-3 dark:border-[#2A313C] xl:flex-row xl:items-center xl:justify-between">
-          <div className="flex flex-wrap items-center gap-1.5">
+          <div className="flex min-w-0 flex-wrap items-center gap-1.5">
             <span className="mr-1 text-xs font-semibold uppercase tracking-wider text-[#57534E] dark:text-[#9CA3AF] whitespace-nowrap">
               Epoca:
             </span>
@@ -181,7 +181,7 @@ export function WorkspaceToolbar({
               type="button"
               onClick={() => onSelectMacroEpoch('ALL')}
               aria-pressed={selectedMacroEpoch === 'ALL'}
-              className={`rounded-md px-2.5 py-1 text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+              className={`min-h-[32px] rounded-md px-2.5 py-1 text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                 selectedMacroEpoch === 'ALL'
                   ? 'bg-[#1E3A8A] text-white dark:bg-[#D97706] dark:text-[#0D1117]'
                   : 'border border-[#E5DFD3] bg-[#FBF9F5] text-[#44403C] hover:border-[#B45309] dark:border-[#2A313C] dark:bg-[#0D1117] dark:text-[#CBD5E1] dark:hover:border-[#D97706]'
@@ -195,7 +195,7 @@ export function WorkspaceToolbar({
                 type="button"
                 onClick={() => onSelectMacroEpoch(epoch)}
                 aria-pressed={selectedMacroEpoch === epoch}
-                className={`rounded-md px-2.5 py-1 text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                className={`min-h-[32px] rounded-md px-2.5 py-1 text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                   selectedMacroEpoch === epoch
                     ? 'bg-[#1E3A8A] text-white dark:bg-[#D97706] dark:text-[#0D1117]'
                     : 'border border-[#E5DFD3] bg-[#FBF9F5] text-[#44403C] hover:border-[#B45309] dark:border-[#2A313C] dark:bg-[#0D1117] dark:text-[#CBD5E1] dark:hover:border-[#D97706]'
@@ -208,19 +208,19 @@ export function WorkspaceToolbar({
 
           <div
             id="archivio"
-            className="flex flex-wrap items-center gap-1.5 shrink-0"
+            className="flex min-w-0 flex-wrap items-center gap-1.5 shrink-0"
           >
             <button
               type="button"
               onClick={onExpandAll}
-              className="rounded-md border border-[#E5DFD3] px-2.5 py-1 text-xs font-medium text-[#44403C] hover:bg-[#F2EEE6] dark:border-[#2A313C] dark:text-[#CBD5E1] dark:hover:bg-[#212834] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              className="min-h-[34px] rounded-md border border-[#E5DFD3] px-2.5 py-1 text-xs font-medium text-[#44403C] hover:bg-[#F2EEE6] dark:border-[#2A313C] dark:text-[#CBD5E1] dark:hover:bg-[#212834] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
               Espandi tutti
             </button>
             <button
               type="button"
               onClick={onCollapseAll}
-              className="rounded-md border border-[#E5DFD3] px-2.5 py-1 text-xs font-medium text-[#44403C] hover:bg-[#F2EEE6] dark:border-[#2A313C] dark:text-[#CBD5E1] dark:hover:bg-[#212834] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              className="min-h-[34px] rounded-md border border-[#E5DFD3] px-2.5 py-1 text-xs font-medium text-[#44403C] hover:bg-[#F2EEE6] dark:border-[#2A313C] dark:text-[#CBD5E1] dark:hover:bg-[#212834] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
               Comprimi tutti
             </button>
@@ -231,7 +231,7 @@ export function WorkspaceToolbar({
             <button
               type="button"
               onClick={onExportJson}
-              className="inline-flex items-center gap-1.5 rounded-md border border-[#E5DFD3] bg-[#FBF9F5] px-2.5 py-1 text-xs font-medium text-[#1C1917] hover:bg-[#F2EEE6] dark:border-[#2A313C] dark:bg-[#0D1117] dark:text-[#F3F0E8] dark:hover:bg-[#212834] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              className="inline-flex min-h-[34px] items-center gap-1.5 rounded-md border border-[#E5DFD3] bg-[#FBF9F5] px-2.5 py-1 text-xs font-medium text-[#1C1917] hover:bg-[#F2EEE6] dark:border-[#2A313C] dark:bg-[#0D1117] dark:text-[#F3F0E8] dark:hover:bg-[#212834] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
               <Download className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
               <span>Esporta JSON</span>
@@ -253,7 +253,7 @@ export function WorkspaceToolbar({
             <button
               type="button"
               onClick={() => fileInputRef.current?.click()}
-              className="inline-flex items-center gap-1.5 rounded-md border border-[#E5DFD3] bg-[#FBF9F5] px-2.5 py-1 text-xs font-medium text-[#1C1917] hover:bg-[#F2EEE6] dark:border-[#2A313C] dark:bg-[#0D1117] dark:text-[#F3F0E8] dark:hover:bg-[#212834] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              className="inline-flex min-h-[34px] items-center gap-1.5 rounded-md border border-[#E5DFD3] bg-[#FBF9F5] px-2.5 py-1 text-xs font-medium text-[#1C1917] hover:bg-[#F2EEE6] dark:border-[#2A313C] dark:bg-[#0D1117] dark:text-[#F3F0E8] dark:hover:bg-[#212834] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
               <Upload className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
               <span>Importa JSON</span>
@@ -261,7 +261,7 @@ export function WorkspaceToolbar({
             <button
               type="button"
               onClick={onRequestReset}
-              className="inline-flex items-center gap-1.5 rounded-md border border-[#E5DFD3] bg-[#FBF9F5] px-2.5 py-1 text-xs font-medium text-[#9A3412] hover:bg-[#9A3412]/10 dark:border-[#2A313C] dark:bg-[#0D1117] dark:text-[#FDBA74] dark:hover:bg-[#EA580C]/15 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              className="inline-flex min-h-[34px] items-center gap-1.5 rounded-md border border-[#E5DFD3] bg-[#FBF9F5] px-2.5 py-1 text-xs font-medium text-[#9A3412] hover:bg-[#9A3412]/10 dark:border-[#2A313C] dark:bg-[#0D1117] dark:text-[#FDBA74] dark:hover:bg-[#EA580C]/15 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
               <RotateCcw className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
               <span>Ripristina</span>

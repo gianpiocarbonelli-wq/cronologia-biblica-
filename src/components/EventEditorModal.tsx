@@ -11,6 +11,8 @@ import type {
 } from '../types/timeline';
 import { MACRO_EPOCHS } from '../utils/chronology';
 import { CARD_COLOR_MAP, TAG_COLOR_PRESETS } from '../utils/themeTokens';
+import { ErrorBoundary } from './ErrorBoundary';
+import { ResponsiveDrawerSheet } from './ResponsiveDrawerSheet';
 
 interface EventEditorModalProps {
   isOpen: boolean;
@@ -245,31 +247,39 @@ export function EventEditorModal({
   };
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4 backdrop-blur-[2px]"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="event-editor-title"
-    >
-      <div className="flex max-h-[92vh] w-full max-w-3xl flex-col overflow-hidden rounded-lg border border-[#E5DFD3] bg-[#FFFFFF] shadow-2xl dark:border-[#2A313C] dark:bg-[#161B22]">
-        <div className="flex items-center justify-between border-b border-[#E5DFD3] px-6 py-4 dark:border-[#2A313C]">
-          <h2
-            id="event-editor-title"
-            className="font-serif text-2xl font-semibold text-[#1C1917] dark:text-[#F3F0E8]"
-          >
-            {editingEvent ? 'Modifica Evento Cronologico' : 'Nuovo Evento Cronologico'}
-          </h2>
+    <ResponsiveDrawerSheet
+      isOpen={isOpen}
+      onClose={onClose}
+      title={editingEvent ? 'Modifica Evento Cronologico' : 'Nuovo Evento Cronologico'}
+      subtitle="Identificazione, contesto storico e media"
+      zIndexLayer="elevated"
+      closeAriaLabel="Chiudi modulo evento"
+      testId="event-editor-drawer"
+      footer={
+        <div className="flex flex-wrap items-center justify-end gap-2.5">
           <button
             type="button"
             onClick={onClose}
-            aria-label="Chiudi modulo evento"
-            className="rounded-md p-1.5 text-[#57534E] hover:bg-[#F2EEE6] dark:text-[#9CA3AF] dark:hover:bg-[#212834] cursor-pointer"
+            className="min-h-[40px] rounded-md border border-[#E5DFD3] bg-[#FFFFFF] px-4 py-2 text-sm font-medium text-[#1C1917] hover:bg-[#F2EEE6] dark:border-[#2A313C] dark:bg-[#0D1117] dark:text-[#F3F0E8] dark:hover:bg-[#212834] cursor-pointer"
           >
-            <X className="h-5 w-5" aria-hidden="true" />
+            Annulla
+          </button>
+          <button
+            type="submit"
+            form="event-editor-form"
+            className="min-h-[40px] rounded-md bg-[#1E3A8A] px-5 py-2 text-sm font-semibold text-white hover:bg-[#172E6E] dark:bg-[#D97706] dark:text-[#0D1117] dark:hover:bg-[#F59E0B] cursor-pointer"
+          >
+            {editingEvent ? 'Salva Modifiche' : 'Inserisci nella Cronologia'}
           </button>
         </div>
-
-        <form onSubmit={handleSubmit} className="overflow-y-auto p-6 space-y-6">
+      }
+    >
+      <ErrorBoundary sectionTitle="Modulo Evento Cronologico" onReset={onClose}>
+        <form
+          id="event-editor-form"
+          onSubmit={handleSubmit}
+          className="space-y-5"
+        >
           {formError && (
             <div
               role="alert"
@@ -279,8 +289,12 @@ export function EventEditorModal({
             </div>
           )}
 
-          {/* Core Identity & Date */}
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          {/* Sezione 1: Identificazione e Data */}
+          <fieldset className="space-y-4 rounded-lg border border-[#E5DFD3] bg-[#FBF9F5] p-4 dark:border-[#2A313C] dark:bg-[#11161F]">
+            <legend className="px-1.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-[#57534E] dark:text-[#9CA3AF]">
+              1. Identificazione e Data
+            </legend>
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div className="sm:col-span-2">
               <label
                 htmlFor="ev-title"
@@ -443,7 +457,7 @@ export function EventEditorModal({
           </div>
 
           {/* Card Node Color */}
-          <div>
+          <div className="pt-1">
             <span className="block text-xs font-semibold uppercase tracking-wider text-[#57534E] dark:text-[#9CA3AF]">
               Colore della Scheda / Nodo
             </span>
@@ -457,9 +471,9 @@ export function EventEditorModal({
                     type="button"
                     onClick={() => setColor(key)}
                     aria-pressed={selected}
-                    className={`inline-flex items-center gap-2 rounded-md border px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
+                    className={`inline-flex min-h-[34px] items-center gap-2 rounded-md border px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
                       selected
-                        ? 'border-[#1C1917] bg-[#F2EEE6] text-[#1C1917] dark:border-[#F3F0E8] dark:bg-[#212834] dark:text-[#F3F0E8]'
+                        ? 'border-[#1C1917] bg-[#FFFFFF] text-[#1C1917] shadow-2xs dark:border-[#F3F0E8] dark:bg-[#212834] dark:text-[#F3F0E8]'
                         : 'border-[#E5DFD3] bg-transparent text-[#57534E] dark:border-[#2A313C] dark:text-[#9CA3AF]'
                     }`}
                   >
@@ -474,9 +488,13 @@ export function EventEditorModal({
               })}
             </div>
           </div>
+          </fieldset>
 
-          {/* Descriptions */}
-          <div className="space-y-4">
+          {/* Sezione 2: Contesto Storico e Biblico */}
+          <fieldset className="space-y-4 rounded-lg border border-[#E5DFD3] bg-[#FBF9F5] p-4 dark:border-[#2A313C] dark:bg-[#11161F]">
+            <legend className="px-1.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-[#57534E] dark:text-[#9CA3AF]">
+              2. Contesto Storico e Biblico
+            </legend>
             <div>
               <label
                 htmlFor="ev-short-desc"
@@ -601,6 +619,14 @@ export function EventEditorModal({
               </div>
             </div>
 
+          </fieldset>
+
+          {/* Sezione 3: Calcoli, Note ed Etichette */}
+          <fieldset className="space-y-4 rounded-lg border border-[#E5DFD3] bg-[#FBF9F5] p-4 dark:border-[#2A313C] dark:bg-[#11161F]">
+            <legend className="px-1.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-[#57534E] dark:text-[#9CA3AF]">
+              3. Dettagli, Calcoli e Note
+            </legend>
+
             <div>
               <label
                 htmlFor="ev-calculation-details"
@@ -614,7 +640,7 @@ export function EventEditorModal({
                 value={calculationDetails}
                 onChange={(e) => setCalculationDetails(e.target.value)}
                 placeholder="Passaggi di calcolo cronologico, riferimenti o approfondimenti personali..."
-                className="mt-1.5 w-full rounded-md border border-[#D6CEBE] bg-[#FBF9F5] p-3 text-sm text-[#1C1917] focus:border-[#1E3A8A] focus:outline-none dark:border-[#2A313C] dark:bg-[#0D1117] dark:text-[#F3F0E8]"
+                className="mt-1.5 w-full rounded-md border border-[#D6CEBE] bg-[#FFFFFF] p-3 text-sm text-[#1C1917] focus:border-[#1E3A8A] focus:outline-none dark:border-[#2A313C] dark:bg-[#0D1117] dark:text-[#F3F0E8]"
               />
             </div>
 
@@ -631,13 +657,12 @@ export function EventEditorModal({
                 value={personalNotes}
                 onChange={(e) => setPersonalNotes(e.target.value)}
                 placeholder="Appunti personali o domande di ricerca..."
-                className="mt-1.5 w-full rounded-md border border-[#D6CEBE] bg-[#FBF9F5] p-3 text-sm text-[#1C1917] focus:border-[#1E3A8A] focus:outline-none dark:border-[#2A313C] dark:bg-[#0D1117] dark:text-[#F3F0E8]"
+                className="mt-1.5 w-full rounded-md border border-[#D6CEBE] bg-[#FFFFFF] p-3 text-sm text-[#1C1917] focus:border-[#1E3A8A] focus:outline-none dark:border-[#2A313C] dark:bg-[#0D1117] dark:text-[#F3F0E8]"
               />
             </div>
-          </div>
 
           {/* Custom Tags */}
-          <div className="border-t border-[#E5DFD3] pt-5 dark:border-[#2A313C]">
+          <div className="border-t border-[#E5DFD3] pt-4 dark:border-[#2A313C]">
             <span className="block text-xs font-semibold uppercase tracking-wider text-[#57534E] dark:text-[#9CA3AF]">
               Etichette / Tag Personalizzati
             </span>
@@ -733,12 +758,13 @@ export function EventEditorModal({
               </div>
             )}
           </div>
+          </fieldset>
 
-          {/* Dynamic Multimedia Links */}
-          <div className="border-t border-[#E5DFD3] pt-5 dark:border-[#2A313C]">
-            <span className="block text-xs font-semibold uppercase tracking-wider text-[#57534E] dark:text-[#9CA3AF]">
-              Multimedia e Link (Video, Immagini, Documenti)
-            </span>
+          {/* Sezione 4: Multimedia e Link */}
+          <fieldset className="rounded-lg border border-[#E5DFD3] bg-[#FBF9F5] p-4 dark:border-[#2A313C] dark:bg-[#11161F]">
+            <legend className="px-1.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-[#57534E] dark:text-[#9CA3AF]">
+              4. Multimedia e Link (Video, Immagini, Documenti)
+            </legend>
 
             {media.length > 0 && (
               <ul className="mt-3 space-y-2">
@@ -810,26 +836,9 @@ export function EventEditorModal({
                 <span>Aggiungi</span>
               </button>
             </div>
-          </div>
-
-          {/* Modal Footer */}
-          <div className="flex items-center justify-end gap-3 border-t border-[#E5DFD3] pt-5 dark:border-[#2A313C]">
-            <button
-              type="button"
-              onClick={onClose}
-              className="rounded-md border border-[#E5DFD3] px-4 py-2 text-sm font-medium text-[#1C1917] hover:bg-[#F2EEE6] dark:border-[#2A313C] dark:text-[#F3F0E8] dark:hover:bg-[#212834] cursor-pointer"
-            >
-              Annulla
-            </button>
-            <button
-              type="submit"
-              className="rounded-md bg-[#1E3A8A] px-5 py-2 text-sm font-semibold text-white hover:bg-[#172E6E] dark:bg-[#D97706] dark:text-[#0D1117] dark:hover:bg-[#F59E0B] cursor-pointer"
-            >
-              {editingEvent ? 'Salva Modifiche' : 'Inserisci nella Cronologia'}
-            </button>
-          </div>
+          </fieldset>
         </form>
-      </div>
-    </div>
+      </ErrorBoundary>
+    </ResponsiveDrawerSheet>
   );
 }

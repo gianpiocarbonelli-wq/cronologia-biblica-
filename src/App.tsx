@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Plus, RotateCcw } from 'lucide-react';
+import { Pencil, Plus, RotateCcw, Trash2 } from 'lucide-react';
 import { INITIAL_TIMELINE_EVENTS } from './data/initialEvents';
 import type {
   ActiveMode,
@@ -16,6 +16,7 @@ import {
   sortAndComputeTimeline,
   validateImportedTimelineJson,
 } from './utils/chronology';
+import { CARD_COLOR_MAP } from './utils/themeTokens';
 import { TopNav } from './components/TopNav';
 import { HeroOverview } from './components/HeroOverview';
 import { WorkspaceToolbar } from './components/WorkspaceToolbar';
@@ -28,6 +29,9 @@ import { EventEditorModal } from './components/EventEditorModal';
 import { ConfirmDialog } from './components/ConfirmDialog';
 import { ChronologySummarySection } from './components/ChronologySummarySection';
 import { OfflineIndicator } from './components/OfflineIndicator';
+import { ErrorBoundary } from './components/ErrorBoundary';
+import { ResponsiveDrawerSheet } from './components/ResponsiveDrawerSheet';
+import { TimelineEventDetails } from './components/TimelineEventDetails';
 
 const STORAGE_EVENTS_V1_KEY = 'cronologia_biblica_events_v1';
 const STORAGE_EVENTS_KEY = 'cronologia_biblica_events_v2';
@@ -130,6 +134,9 @@ export default function App() {
   // Modal & Confirm states
   const [editorOpen, setEditorOpen] = useState(false);
   const [editingEvent, setEditingEvent] = useState<TimelineEvent | null>(null);
+  const [verticalDrawerEventId, setVerticalDrawerEventId] = useState<
+    string | null
+  >(null);
   const [deleteTarget, setDeleteTarget] = useState<ComputedTimelineEvent | null>(
     null
   );
@@ -235,6 +242,15 @@ export default function App() {
     return filteredEvents[0].id;
   }, [filteredEvents, selectedHorizontalId]);
 
+  const verticalDrawerEvent = useMemo(() => {
+    if (!verticalDrawerEventId) return null;
+    return (
+      filteredEvents.find((ev) => ev.id === verticalDrawerEventId) ??
+      computedEvents.find((ev) => ev.id === verticalDrawerEventId) ??
+      null
+    );
+  }, [verticalDrawerEventId, filteredEvents, computedEvents]);
+
   const handleSelectHorizontalEvent = (id: string) => {
     const prevId = activeHorizontalId;
     setSelectedHorizontalId(id);
@@ -304,7 +320,11 @@ export default function App() {
       return [...prev, saved];
     });
     setSelectedHorizontalId(saved.id);
-    setExpandedIds((prev) => ({ ...prev, [saved.id]: true }));
+    if (prefs.layout === 'horizontal') {
+      setExpandedIds((prev) => ({ ...prev, [saved.id]: true }));
+    } else if (verticalDrawerEventId) {
+      setVerticalDrawerEventId(saved.id);
+    }
     setEditorOpen(false);
     setEditingEvent(null);
   };
@@ -312,6 +332,9 @@ export default function App() {
   const handleConfirmDelete = () => {
     if (!deleteTarget) return;
     setEvents((prev) => prev.filter((e) => e.id !== deleteTarget.id));
+    if (verticalDrawerEventId === deleteTarget.id) {
+      setVerticalDrawerEventId(null);
+    }
     setDeleteTarget(null);
   };
 
@@ -370,6 +393,7 @@ export default function App() {
     setSelectedMacroEpoch('ALL');
     setSelectedTag('ALL');
     setExpandedIds({});
+    setVerticalDrawerEventId(null);
     setImportError(null);
     setResetConfirmOpen(false);
   };
@@ -385,15 +409,19 @@ export default function App() {
     selectedMacroEpoch !== 'ALL' ||
     selectedTag !== 'ALL';
 
+  const verticalDrawerPalette = verticalDrawerEvent
+    ? CARD_COLOR_MAP[verticalDrawerEvent.color] ?? CARD_COLOR_MAP.lapis
+    : CARD_COLOR_MAP.lapis;
+
   return (
-    <div className="min-h-screen flex flex-col bg-[#FBF9F5] text-[#1C1917] dark:bg-[#0D1117] dark:text-[#F3F0E8] print:bg-white print:text-black">
+    <div className="min-h-screen w-full overflow-x-clip flex flex-col bg-[#FBF9F5] text-[#1C1917] dark:bg-[#0D1117] dark:text-[#F3F0E8] print:bg-white print:text-black">
       <TopNav
         activeMode={activeMode}
         onChangeMode={setActiveMode}
         onAddEvent={handleOpenCreateModal}
       />
 
-      <main className="flex-1">
+      <main className="min-w-0 flex-1">
         {activeMode === 'timeline' && (
           <div className="print:hidden">
             <HeroOverview
@@ -501,50 +529,57 @@ export default function App() {
                   </div>
                 </div>
               ) : prefs.layout === 'vertical' ? (
-                <div
-                  className="relative space-y-6"
-                  data-testid="timeline-vertical-container"
-                >
+                <ErrorBoundary sectionTitle="Linea del Tempo Verticale">
                   <div
-                    aria-hidden="true"
-                    className="print:hidden absolute bottom-6 left-[9px] top-6 w-px bg-[#D6CEBE] dark:bg-[#2A313C]"
-                  />
-                  {filteredEvents.map((ev, idx) => (
-                    <TimelineEventCard
-                      key={ev.id}
-                      event={ev}
-                      index={idx}
-                      layout="vertical"
-                      isExpanded={Boolean(expandedIds[ev.id])}
-                      onToggleExpand={handleToggleExpand}
-                      onEdit={handleOpenEditModal}
-                      onDelete={setDeleteTarget}
-                      onUpdatePersonalNotes={handleUpdatePersonalNotes}
-                      onUpdateEventFields={handleUpdateEventFields}
-                      onSelectTagFilter={(label) =>
-                        setSelectedTag((curr) =>
-                          curr === label ? 'ALL' : label
-                        )
-                      }
+                    className="relative space-y-6"
+                    data-testid="timeline-vertical-container"
+                  >
+                    <div
+                      aria-hidden="true"
+                      className="print:hidden absolute bottom-6 left-[9px] top-6 w-px bg-[#D6CEBE] dark:bg-[#2A313C]"
                     />
-                  ))}
-                </div>
+                    {filteredEvents.map((ev, idx) => (
+                      <TimelineEventCard
+                        key={ev.id}
+                        event={ev}
+                        index={idx}
+                        layout="vertical"
+                        isExpanded={Boolean(expandedIds[ev.id])}
+                        onToggleExpand={handleToggleExpand}
+                        onOpenDrawer={(selected) =>
+                          setVerticalDrawerEventId(selected.id)
+                        }
+                        onEdit={handleOpenEditModal}
+                        onDelete={setDeleteTarget}
+                        onUpdatePersonalNotes={handleUpdatePersonalNotes}
+                        onUpdateEventFields={handleUpdateEventFields}
+                        onSelectTagFilter={(label) =>
+                          setSelectedTag((curr) =>
+                            curr === label ? 'ALL' : label
+                          )
+                        }
+                      />
+                    ))}
+                  </div>
+                </ErrorBoundary>
               ) : (
-                <HorizontalTimeline
-                  events={filteredEvents}
-                  selectedEventId={activeHorizontalId}
-                  onSelectEvent={handleSelectHorizontalEvent}
-                  expandedIds={expandedIds}
-                  onToggleExpand={handleToggleExpand}
-                  onEdit={handleOpenEditModal}
-                  onDelete={setDeleteTarget}
-                  onUpdatePersonalNotes={handleUpdatePersonalNotes}
-                  onUpdateEventFields={handleUpdateEventFields}
-                  onSelectTagFilter={(label) =>
-                    setSelectedTag((curr) => (curr === label ? 'ALL' : label))
-                  }
-                  selectedTag={selectedTag}
-                />
+                <ErrorBoundary sectionTitle="Linea del Tempo Orizzontale">
+                  <HorizontalTimeline
+                    events={filteredEvents}
+                    selectedEventId={activeHorizontalId}
+                    onSelectEvent={handleSelectHorizontalEvent}
+                    expandedIds={expandedIds}
+                    onToggleExpand={handleToggleExpand}
+                    onEdit={handleOpenEditModal}
+                    onDelete={setDeleteTarget}
+                    onUpdatePersonalNotes={handleUpdatePersonalNotes}
+                    onUpdateEventFields={handleUpdateEventFields}
+                    onSelectTagFilter={(label) =>
+                      setSelectedTag((curr) => (curr === label ? 'ALL' : label))
+                    }
+                    selectedTag={selectedTag}
+                  />
+                </ErrorBoundary>
               )}
             </section>
 
@@ -553,18 +588,26 @@ export default function App() {
         )}
 
         {activeMode === 'parallel' && (
-          <ParallelHistoryView
-            events={filteredEvents}
-            onEditEvent={handleOpenEditModal}
-          />
+          <ErrorBoundary sectionTitle="Vista Parallela">
+            <ParallelHistoryView
+              events={filteredEvents}
+              onEditEvent={handleOpenEditModal}
+            />
+          </ErrorBoundary>
         )}
 
-        {activeMode === 'quiz' && <QuizReviewView events={computedEvents} />}
+        {activeMode === 'quiz' && (
+          <ErrorBoundary sectionTitle="Quiz di Ripasso">
+            <QuizReviewView events={computedEvents} />
+          </ErrorBoundary>
+        )}
 
         {activeMode === 'print' && (
-          <PrintDocumentView
-            events={hasActiveFilters ? filteredEvents : computedEvents}
-          />
+          <ErrorBoundary sectionTitle="Stampa e PDF">
+            <PrintDocumentView
+              events={hasActiveFilters ? filteredEvents : computedEvents}
+            />
+          </ErrorBoundary>
         )}
       </main>
 
@@ -581,6 +624,78 @@ export default function App() {
       </footer>
 
       <OfflineIndicator />
+
+      <ResponsiveDrawerSheet
+        isOpen={Boolean(verticalDrawerEvent && prefs.layout === 'vertical')}
+        onClose={() => setVerticalDrawerEventId(null)}
+        title={verticalDrawerEvent?.title ?? ''}
+        subtitle={
+          verticalDrawerEvent
+            ? `${verticalDrawerEvent.displayDate} · ${verticalDrawerEvent.macroEpoch}`
+            : undefined
+        }
+        accentTopClass={verticalDrawerPalette.topAccentClass}
+        closeAriaLabel="Chiudi pannello approfondimento"
+        testId="vertical-detail-panel"
+        headerBadge={
+          verticalDrawerEvent?.scriptureRefs ? (
+            <span className="inline-block text-xs font-medium text-[#78350F] dark:text-[#FCD34D]">
+              {verticalDrawerEvent.scriptureRefs}
+            </span>
+          ) : undefined
+        }
+        footer={
+          verticalDrawerEvent ? (
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => handleOpenEditModal(verticalDrawerEvent)}
+                  aria-label={`Modifica "${verticalDrawerEvent.title}"`}
+                  className="inline-flex min-h-[40px] items-center gap-1.5 rounded-md border border-[#E5DFD3] bg-[#FFFFFF] px-3 py-1.5 text-xs font-medium text-[#1C1917] hover:bg-[#F2EEE6] dark:border-[#2A313C] dark:bg-[#0D1117] dark:text-[#F3F0E8] dark:hover:bg-[#212834] transition-colors cursor-pointer"
+                >
+                  <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Modifica</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setDeleteTarget(verticalDrawerEvent)}
+                  aria-label={`Elimina "${verticalDrawerEvent.title}"`}
+                  className="inline-flex min-h-[40px] items-center gap-1.5 rounded-md border border-[#E5DFD3] bg-[#FFFFFF] px-3 py-1.5 text-xs font-medium text-[#9A3412] hover:bg-[#9A3412]/10 dark:border-[#2A313C] dark:bg-[#0D1117] dark:text-[#FDBA74] dark:hover:bg-[#EA580C]/15 transition-colors cursor-pointer"
+                >
+                  <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Elimina</span>
+                </button>
+              </div>
+              <button
+                type="button"
+                onClick={() => setVerticalDrawerEventId(null)}
+                className="inline-flex min-h-[40px] items-center justify-center rounded-md bg-[#1E3A8A] px-4 py-1.5 text-xs font-semibold text-white hover:bg-[#172E6E] dark:bg-[#D97706] dark:text-[#0D1117] dark:hover:bg-[#F59E0B] transition-colors cursor-pointer"
+              >
+                Chiudi
+              </button>
+            </div>
+          ) : undefined
+        }
+      >
+        {verticalDrawerEvent && (
+          <ErrorBoundary sectionTitle="Dettagli Evento">
+            <TimelineEventDetails
+              event={verticalDrawerEvent}
+              id={`accordion-body-${verticalDrawerEvent.id}`}
+              showIdentitySection
+              onEdit={handleOpenEditModal}
+              onUpdatePersonalNotes={handleUpdatePersonalNotes}
+              onUpdateEventFields={handleUpdateEventFields}
+              onSelectTagFilter={(label) =>
+                setSelectedTag((curr) => (curr === label ? 'ALL' : label))
+              }
+              selectedTag={selectedTag}
+              className="rounded-md border border-[#E5DFD3] dark:border-[#2A313C]"
+            />
+          </ErrorBoundary>
+        )}
+      </ResponsiveDrawerSheet>
 
       <EventEditorModal
         isOpen={editorOpen}

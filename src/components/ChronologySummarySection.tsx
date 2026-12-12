@@ -11,11 +11,11 @@ export function ChronologySummarySection() {
     >
       <div className="mx-auto max-w-[1280px] px-4 py-12 sm:px-6 lg:px-8">
         <div className="grid grid-cols-1 gap-8 lg:grid-cols-12 lg:items-stretch">
-          <figure className="lg:col-span-5 flex flex-col">
+          <figure className="min-w-0 lg:col-span-5 flex flex-col">
             <div className="relative flex-1 overflow-hidden rounded-lg border border-[#E5DFD3] dark:border-[#2A313C] bg-[#EBE6DF] dark:bg-[#161B22] min-h-[220px]">
               {!imgError ? (
                 <img
-                  src="/src/assets/images/jerusalem_stone_relief_1797085621984.jpg"
+                  src={`${import.meta.env.BASE_URL}src/assets/images/jerusalem_stone_relief_1797085621984.jpg`}
                   alt="Antiche colonne e muratura in pietra calcarea di Gerusalemme illuminate dalla luce del mattino"
                   referrerPolicy="no-referrer"
                   onError={() => setImgError(true)}
@@ -37,11 +37,11 @@ export function ChronologySummarySection() {
             </figcaption>
           </figure>
 
-          <div className="lg:col-span-7 flex flex-col justify-center">
+          <div className="min-w-0 lg:col-span-7 flex flex-col justify-center">
             <p className="text-xs font-medium uppercase tracking-[0.18em] text-[#78350F] dark:text-[#FBBF24]">
               Verifica Matematica senza Anno Zero
             </p>
-            <h2 className="mt-2 font-serif text-3xl font-semibold text-[#1C1917] dark:text-[#F3F0E8]">
+            <h2 className="mt-2 font-serif text-2xl sm:text-3xl font-semibold text-[#1C1917] dark:text-[#F3F0E8]">
               Dal 4026 a.E.V. al 1989 E.V.: 6.014 anni continui
             </h2>
             <p className="mt-3 max-w-prose text-sm leading-relaxed text-[#44403C] dark:text-[#CBD5E1]">

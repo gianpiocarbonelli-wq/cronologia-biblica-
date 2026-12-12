@@ -72,12 +72,12 @@ export function PrintDocumentView({ events }: PrintDocumentViewProps) {
       </div>
 
       {/* Printable Editorial Sheet */}
-      <div className="rounded-lg border border-[#E5DFD3] bg-[#FFFFFF] p-8 text-[#1C1917] shadow-xs dark:border-[#2A313C] dark:bg-[#161B22] dark:text-[#F3F0E8] print:border-0 print:bg-white print:p-0 print:text-black print:shadow-none">
+      <div className="rounded-lg border border-[#E5DFD3] bg-[#FFFFFF] p-4 sm:p-8 text-[#1C1917] shadow-xs dark:border-[#2A313C] dark:bg-[#161B22] dark:text-[#F3F0E8] print:border-0 print:bg-white print:p-0 print:text-black print:shadow-none">
         <header className="border-b-2 border-[#1C1917] pb-5 dark:border-[#374151] print:border-black">
           <p className="font-mono text-xs uppercase tracking-[0.2em] text-[#78350F] dark:text-[#FBBF24] print:text-neutral-700">
             Cronologia Biblica Completa e Multimediale · Edizione Stampabile
           </p>
-          <h1 className="mt-2 font-serif text-3xl sm:text-4xl font-bold">
+          <h1 className="mt-2 font-serif text-2xl sm:text-4xl font-bold">
             Linea Cronologica Continua dal 4026 a.E.V.
           </h1>
           <p className="mt-2 text-xs text-[#57534E] dark:text-[#9CA3AF] print:text-neutral-600">
@@ -114,7 +114,7 @@ export function PrintDocumentView({ events }: PrintDocumentViewProps) {
                   )}
                 </div>
 
-                <h3 className="mt-1.5 font-serif text-2xl font-semibold">
+                <h3 className="mt-1.5 font-serif text-xl sm:text-2xl font-semibold break-words">
                   {ev.title}
                 </h3>
 
@@ -163,17 +163,18 @@ export function PrintDocumentView({ events }: PrintDocumentViewProps) {
 
         {includeMathTable && (
           <div className="print-avoid-break mt-10 border-t-2 border-[#1C1917] pt-6 dark:border-[#374151] print:border-black">
-            <h2 className="font-serif text-2xl font-semibold">
+            <h2 className="font-serif text-xl sm:text-2xl font-semibold">
               Riepilogo Aritmetico (4026 a.E.V. → 1989 E.V. = 6.014 Anni)
             </h2>
-            <table className="mt-4 w-full border-collapse text-left text-xs">
-              <thead>
-                <tr className="border-b border-[#D6CEBE] dark:border-[#2A313C] print:border-black">
-                  <th className="py-2 pr-4 font-semibold">Tratto Cronologico</th>
-                  <th className="py-2 pr-4 font-semibold">Estremi</th>
-                  <th className="py-2 font-semibold text-right">Durata</th>
-                </tr>
-              </thead>
+            <div className="mt-4 overflow-x-auto">
+              <table className="w-full border-collapse text-left text-xs">
+                <thead>
+                  <tr className="border-b border-[#D6CEBE] dark:border-[#2A313C] print:border-black">
+                    <th className="py-2 pr-4 font-semibold">Tratto Cronologico</th>
+                    <th className="py-2 pr-4 font-semibold">Estremi</th>
+                    <th className="py-2 font-semibold text-right">Durata</th>
+                  </tr>
+                </thead>
               <tbody className="divide-y divide-[#EBE6DF] dark:divide-[#212834] print:divide-neutral-300">
                 <tr>
                   <td className="py-2 pr-4">Creazione di Adamo → Inizio del Diluvio</td>
@@ -201,7 +202,8 @@ export function PrintDocumentView({ events }: PrintDocumentViewProps) {
                   <td className="py-2 font-mono font-bold text-right">6.014 anni</td>
                 </tr>
               </tbody>
-            </table>
+              </table>
+            </div>
           </div>
         )}
       </div>

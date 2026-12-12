@@ -14,7 +14,6 @@ import {
   ChevronUp,
   Pencil,
   Trash2,
-  X,
   ZoomIn,
   ZoomOut,
 } from 'lucide-react';
@@ -22,12 +21,13 @@ import type {
   ComputedTimelineEvent,
   TimelineEditableDetailsPatch,
 } from '../types/timeline';
-import { formatItalianNumber } from '../utils/chronology';
 import {
   computeHorizontalChartLayout,
   type ChartZoomLevel,
 } from '../utils/horizontalChartLayout';
 import { CARD_COLOR_MAP } from '../utils/themeTokens';
+import { ErrorBoundary } from './ErrorBoundary';
+import { ResponsiveDrawerSheet } from './ResponsiveDrawerSheet';
 import { TimelineEventDetails } from './TimelineEventDetails';
 
 interface HorizontalTimelineProps {
@@ -54,6 +54,36 @@ const SUB_LANE_HEIGHT = 58;
 const BAND_HEADER_HEIGHT = 25;
 const BAND_BOTTOM_PAD = 8;
 
+function scrollChildHorizontally(
+  container: HTMLElement | null,
+  child: HTMLElement | null,
+  align: 'center' | 'nearest'
+) {
+  if (!container || !child) return;
+  const cRect = container.getBoundingClientRect();
+  const elRect = child.getBoundingClientRect();
+  const offsetLeft = elRect.left - cRect.left + container.scrollLeft;
+
+  let targetLeft = container.scrollLeft;
+  if (align === 'center') {
+    targetLeft = offsetLeft - container.clientWidth / 2 + elRect.width / 2;
+  } else {
+    if (elRect.left < cRect.left) {
+      targetLeft = offsetLeft - 12;
+    } else if (elRect.right > cRect.right) {
+      targetLeft = offsetLeft + elRect.width - container.clientWidth + 12;
+    } else {
+      return;
+    }
+  }
+
+  const maxScroll = Math.max(0, container.scrollWidth - container.clientWidth);
+  container.scrollTo({
+    left: Math.max(0, Math.min(maxScroll, targetLeft)),
+    behavior: 'smooth',
+  });
+}
+
 export function HorizontalTimeline({
   events,
   selectedEventId,
@@ -68,7 +98,7 @@ export function HorizontalTimeline({
   selectedTag,
 }: HorizontalTimelineProps) {
   const trackRef = useRef<HTMLDivElement | null>(null);
-  const detailPanelRef = useRef<HTMLElement | null>(null);
+  const quickJumpNavRef = useRef<HTMLElement | null>(null);
   const itemRefs = useRef<Record<string, HTMLElement | null>>({});
   const quickJumpRefs = useRef<Record<string, HTMLButtonElement | null>>({});
 
@@ -102,22 +132,12 @@ export function HorizontalTimeline({
   const isPanelOpen = activeEvent ? Boolean(expandedIds[activeEvent.id]) : false;
 
   const scrollItemIntoView = useCallback((id: string) => {
-    const itemEl = itemRefs.current[id];
-    if (itemEl) {
-      itemEl.scrollIntoView({
-        behavior: 'smooth',
-        inline: 'center',
-        block: 'nearest',
-      });
-    }
-    const jumpEl = quickJumpRefs.current[id];
-    if (jumpEl) {
-      jumpEl.scrollIntoView({
-        behavior: 'smooth',
-        inline: 'nearest',
-        block: 'nearest',
-      });
-    }
+    scrollChildHorizontally(trackRef.current, itemRefs.current[id], 'center');
+    scrollChildHorizontally(
+      quickJumpNavRef.current,
+      quickJumpRefs.current[id],
+      'nearest'
+    );
   }, []);
 
   const handleSelectAndScroll = useCallback(
@@ -131,19 +151,10 @@ export function HorizontalTimeline({
   const handleItemActivate = useCallback(
     (id: string) => {
       if (dragStateRef.current.moved) return;
-      const willOpen = !expandedIds[id] || activeEvent?.id !== id;
       onToggleExpand(id);
       scrollItemIntoView(id);
-      if (willOpen) {
-        window.requestAnimationFrame(() => {
-          detailPanelRef.current?.scrollIntoView({
-            behavior: 'smooth',
-            block: 'nearest',
-          });
-        });
-      }
     },
-    [activeEvent?.id, expandedIds, onToggleExpand, scrollItemIntoView]
+    [onToggleExpand, scrollItemIntoView]
   );
 
   // Mouse wheel vertical -> horizontal scroll conversion (non-passive)
@@ -264,24 +275,12 @@ export function HorizontalTimeline({
 
   if (events.length === 0) return null;
 
-  const activeAdamSpan =
-    activeEvent?.yearsFromAdam == null
-      ? null
-      : activeEvent.yearsFromAdam === 0
-      ? 'Anno 0 umano (4026 a.E.V.)'
-      : activeEvent.yearsFromAdam > 0
-      ? `${formatItalianNumber(activeEvent.yearsFromAdam)} anni dalla creazione di Adamo`
-      : `${formatItalianNumber(Math.abs(activeEvent.yearsFromAdam))} anni prima della creazione di Adamo`;
-
-  const activePrevSpan =
-    activeEvent?.yearsFromPrevious != null && activeEvent.previousEventTitle
-      ? activeEvent.yearsFromPrevious === 0
-        ? `Stesso anno di "${activeEvent.previousEventTitle}"`
-        : `+${formatItalianNumber(activeEvent.yearsFromPrevious)} anni da "${activeEvent.previousEventTitle}"`
-      : null;
+  const activePalette = activeEvent
+    ? CARD_COLOR_MAP[activeEvent.color] ?? CARD_COLOR_MAP.lapis
+    : CARD_COLOR_MAP.lapis;
 
   return (
-    <div className="space-y-4">
+    <div className="min-w-0 space-y-4">
       {/* Compact Navigation, Zoom & Quick-Jump Bar */}
       <div className="print:hidden rounded-lg border border-[#E5DFD3] bg-[#FFFFFF] p-3 dark:border-[#2A313C] dark:bg-[#161B22]">
         <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-[#F2EEE6] dark:border-[#212834]">
@@ -291,7 +290,7 @@ export function HorizontalTimeline({
               onClick={() => handleStepEvent('prev')}
               disabled={activeIndex === 0}
               aria-label="Evento precedente"
-              className="inline-flex items-center gap-1 rounded-md border border-[#E5DFD3] bg-[#FBF9F5] px-2.5 py-1.5 text-xs font-medium text-[#1C1917] hover:bg-[#F2EEE6] disabled:opacity-40 disabled:cursor-not-allowed dark:border-[#2A313C] dark:bg-[#0D1117] dark:text-[#F3F0E8] dark:hover:bg-[#212834] cursor-pointer"
+              className="inline-flex min-h-[36px] items-center gap-1 rounded-md border border-[#E5DFD3] bg-[#FBF9F5] px-2.5 py-1.5 text-xs font-medium text-[#1C1917] hover:bg-[#F2EEE6] disabled:opacity-40 disabled:cursor-not-allowed dark:border-[#2A313C] dark:bg-[#0D1117] dark:text-[#F3F0E8] dark:hover:bg-[#212834] cursor-pointer"
             >
               <ChevronLeft className="h-3.5 w-3.5" aria-hidden="true" />
               <span>Precedente</span>
@@ -309,7 +308,7 @@ export function HorizontalTimeline({
               onClick={() => handleStepEvent('next')}
               disabled={activeIndex >= events.length - 1}
               aria-label="Evento successivo"
-              className="inline-flex items-center gap-1 rounded-md border border-[#E5DFD3] bg-[#FBF9F5] px-2.5 py-1.5 text-xs font-medium text-[#1C1917] hover:bg-[#F2EEE6] disabled:opacity-40 disabled:cursor-not-allowed dark:border-[#2A313C] dark:bg-[#0D1117] dark:text-[#F3F0E8] dark:hover:bg-[#212834] cursor-pointer"
+              className="inline-flex min-h-[36px] items-center gap-1 rounded-md border border-[#E5DFD3] bg-[#FBF9F5] px-2.5 py-1.5 text-xs font-medium text-[#1C1917] hover:bg-[#F2EEE6] disabled:opacity-40 disabled:cursor-not-allowed dark:border-[#2A313C] dark:bg-[#0D1117] dark:text-[#F3F0E8] dark:hover:bg-[#212834] cursor-pointer"
             >
               <span>Successivo</span>
               <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
@@ -327,7 +326,7 @@ export function HorizontalTimeline({
                 type="button"
                 onClick={() => setZoomLevel('compact')}
                 aria-pressed={zoomLevel === 'compact'}
-                className={`inline-flex items-center gap-1 rounded px-2 py-1 text-[11px] font-medium cursor-pointer ${
+                className={`inline-flex min-h-[32px] items-center gap-1 rounded px-2 py-1 text-[11px] font-medium cursor-pointer ${
                   zoomLevel === 'compact'
                     ? 'bg-[#FFFFFF] text-[#1C1917] shadow-xs dark:bg-[#212834] dark:text-[#F3F0E8]'
                     : 'text-[#57534E] hover:text-[#1C1917] dark:text-[#9CA3AF] dark:hover:text-[#F3F0E8]'
@@ -340,7 +339,7 @@ export function HorizontalTimeline({
                 type="button"
                 onClick={() => setZoomLevel('standard')}
                 aria-pressed={zoomLevel === 'standard'}
-                className={`rounded px-2 py-1 text-[11px] font-medium cursor-pointer ${
+                className={`min-h-[32px] rounded px-2 py-1 text-[11px] font-medium cursor-pointer ${
                   zoomLevel === 'standard'
                     ? 'bg-[#FFFFFF] text-[#1C1917] shadow-xs dark:bg-[#212834] dark:text-[#F3F0E8]'
                     : 'text-[#57534E] hover:text-[#1C1917] dark:text-[#9CA3AF] dark:hover:text-[#F3F0E8]'
@@ -352,7 +351,7 @@ export function HorizontalTimeline({
                 type="button"
                 onClick={() => setZoomLevel('wide')}
                 aria-pressed={zoomLevel === 'wide'}
-                className={`inline-flex items-center gap-1 rounded px-2 py-1 text-[11px] font-medium cursor-pointer ${
+                className={`inline-flex min-h-[32px] items-center gap-1 rounded px-2 py-1 text-[11px] font-medium cursor-pointer ${
                   zoomLevel === 'wide'
                     ? 'bg-[#FFFFFF] text-[#1C1917] shadow-xs dark:bg-[#212834] dark:text-[#F3F0E8]'
                     : 'text-[#57534E] hover:text-[#1C1917] dark:text-[#9CA3AF] dark:hover:text-[#F3F0E8]'
@@ -368,7 +367,7 @@ export function HorizontalTimeline({
                 type="button"
                 onClick={() => scrollTrackBy('left')}
                 aria-label="Scorri linea del tempo a sinistra"
-                className="inline-flex items-center gap-1 rounded-md border border-[#E5DFD3] bg-[#FBF9F5] px-2.5 py-1.5 text-xs font-medium text-[#44403C] hover:bg-[#F2EEE6] dark:border-[#2A313C] dark:bg-[#0D1117] dark:text-[#CBD5E1] dark:hover:bg-[#212834] cursor-pointer"
+                className="inline-flex min-h-[36px] items-center gap-1 rounded-md border border-[#E5DFD3] bg-[#FBF9F5] px-2.5 py-1.5 text-xs font-medium text-[#44403C] hover:bg-[#F2EEE6] dark:border-[#2A313C] dark:bg-[#0D1117] dark:text-[#CBD5E1] dark:hover:bg-[#212834] cursor-pointer"
               >
                 <ChevronLeft className="h-3.5 w-3.5" aria-hidden="true" />
                 <span className="hidden sm:inline">Scorri</span>
@@ -377,7 +376,7 @@ export function HorizontalTimeline({
                 type="button"
                 onClick={() => scrollTrackBy('right')}
                 aria-label="Scorri linea del tempo a destra"
-                className="inline-flex items-center gap-1 rounded-md border border-[#E5DFD3] bg-[#FBF9F5] px-2.5 py-1.5 text-xs font-medium text-[#44403C] hover:bg-[#F2EEE6] dark:border-[#2A313C] dark:bg-[#0D1117] dark:text-[#CBD5E1] dark:hover:bg-[#212834] cursor-pointer"
+                className="inline-flex min-h-[36px] items-center gap-1 rounded-md border border-[#E5DFD3] bg-[#FBF9F5] px-2.5 py-1.5 text-xs font-medium text-[#44403C] hover:bg-[#F2EEE6] dark:border-[#2A313C] dark:bg-[#0D1117] dark:text-[#CBD5E1] dark:hover:bg-[#212834] cursor-pointer"
               >
                 <span className="hidden sm:inline">Scorri</span>
                 <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
@@ -388,6 +387,7 @@ export function HorizontalTimeline({
 
         {/* Chronological Quick-Jump Strip */}
         <nav
+          ref={quickJumpNavRef}
           aria-label="Salto rapido alle date della cronologia"
           className="timeline-scroll mt-2.5 flex items-center gap-1.5 overflow-x-auto pb-1"
         >
@@ -404,7 +404,7 @@ export function HorizontalTimeline({
                 onClick={() => handleSelectAndScroll(ev.id)}
                 aria-current={isSelected ? 'step' : undefined}
                 title={`${ev.displayDate} — ${ev.title}`}
-                className={`inline-flex shrink-0 items-center gap-1.5 rounded-md border px-2.5 py-1 text-[11px] font-medium transition-colors whitespace-nowrap cursor-pointer ${
+                className={`inline-flex min-h-[32px] shrink-0 items-center gap-1.5 rounded-md border px-2.5 py-1 text-[11px] font-medium transition-colors whitespace-nowrap cursor-pointer ${
                   isSelected
                     ? 'border-[#1E3A8A] bg-[#1E3A8A] text-white dark:border-[#D97706] dark:bg-[#D97706] dark:text-[#0D1117]'
                     : 'border-[#E5DFD3] bg-[#FBF9F5] text-[#44403C] hover:bg-[#F2EEE6] dark:border-[#2A313C] dark:bg-[#0D1117] dark:text-[#CBD5E1] dark:hover:bg-[#212834]'
@@ -437,12 +437,12 @@ export function HorizontalTimeline({
           onMouseDown={handleTrackMouseDown}
           onKeyDown={handleTrackKeyDown}
           data-testid="timeline-horizontal-container"
-          className={`timeline-scroll relative overflow-x-auto focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1E3A8A]/40 dark:focus-visible:ring-[#D97706]/50 ${
+          className={`timeline-scroll relative overflow-x-auto touch-pan-x touch-pan-y overscroll-x-contain focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1E3A8A]/40 dark:focus-visible:ring-[#D97706]/50 ${
             isDragging ? 'cursor-grabbing select-none' : 'cursor-grab'
           }`}
         >
           <div
-            className="relative"
+            className="relative transform-gpu"
             style={{ width: `${chartLayout.totalWidth}px` }}
           >
             {/* 1. Period Bands Strip along the top axis (strictly derived from user macroEpochs) */}
@@ -747,143 +747,50 @@ export function HorizontalTimeline({
         </div>
       </div>
 
-      {/* Expandable Synchronized Details Dropdown / Panel (Opens ONLY on demand) */}
-      {activeEvent && isPanelOpen && (
-        <section
-          ref={detailPanelRef}
-          aria-label={`Dettagli evento: ${activeEvent.title}`}
-          data-testid="horizontal-detail-panel"
-          className={`overflow-hidden rounded-lg border border-t-[3px] border-[#E5DFD3] bg-[#FFFFFF] shadow-sm dark:border-[#2A313C] dark:bg-[#161B22] ${
-            (CARD_COLOR_MAP[activeEvent.color] ?? CARD_COLOR_MAP.lapis)
-              .topAccentClass
-          }`}
-        >
-          {/* Panel Header + Summary & Tags */}
-          <div className="p-5 sm:p-6">
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-              <div className="min-w-0 flex-1">
-                <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
-                  <span
-                    aria-hidden="true"
-                    className={`h-3 w-3 shrink-0 rounded-full ring-2 ${
-                      (
-                        CARD_COLOR_MAP[activeEvent.color] ??
-                        CARD_COLOR_MAP.lapis
-                      ).nodeClass
-                    }`}
-                  />
-                  <span className="font-mono font-medium tabular-nums text-[#78716C] dark:text-[#9CA3AF]">
-                    {String(activeIndex + 1).padStart(2, '0')}.
-                  </span>
-                  <time
-                    className={`font-mono text-sm font-semibold tabular-nums ${
-                      (
-                        CARD_COLOR_MAP[activeEvent.color] ??
-                        CARD_COLOR_MAP.lapis
-                      ).dateTextClass
-                    }`}
-                  >
-                    {activeEvent.displayDate}
-                  </time>
-                  <span
-                    aria-hidden="true"
-                    className="text-[#D6CEBE] dark:text-[#374151]"
-                  >
-                    ·
-                  </span>
-                  <span className="font-medium text-[#57534E] dark:text-[#9CA3AF]">
-                    {activeEvent.macroEpoch}
-                  </span>
-                  {activeEvent.scriptureRefs && (
-                    <>
-                      <span
-                        aria-hidden="true"
-                        className="text-[#D6CEBE] dark:text-[#374151]"
-                      >
-                        ·
-                      </span>
-                      <span className="font-medium text-[#78350F] dark:text-[#FCD34D]">
-                        {activeEvent.scriptureRefs}
-                      </span>
-                    </>
-                  )}
-                </div>
-
-                <h3 className="mt-2 font-serif text-2xl font-semibold leading-snug text-[#1C1917] dark:text-[#F3F0E8]">
-                  {activeEvent.title}
-                </h3>
-
-                {/* Preserved Dynamic Intervals */}
-                <div className="mt-2.5 flex flex-col gap-1 border-y border-[#F2EEE6] py-2 text-xs dark:border-[#212834]">
-                  {activeEvent.customIntervalNote && (
-                    <div className="font-mono font-medium tabular-nums text-[#1C1917] dark:text-[#E5E7EB]">
-                      Intervallo: {activeEvent.customIntervalNote}
-                    </div>
-                  )}
-                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 font-mono tabular-nums text-[#57534E] dark:text-[#9CA3AF]">
-                    {activePrevSpan ? (
-                      <span data-testid={`prev-span-${activeEvent.id}`}>
-                        {activePrevSpan}
-                      </span>
-                    ) : (
-                      <span>
-                        {activeEvent.era === 'FUTURE'
-                          ? 'Orizzonte profetico futuro'
-                          : 'Origine sequenza'}
-                      </span>
-                    )}
-                    {activeAdamSpan && (
-                      <>
-                        <span aria-hidden="true">·</span>
-                        <span data-testid={`adam-span-${activeEvent.id}`}>
-                          {activeAdamSpan}
-                        </span>
-                      </>
-                    )}
-                  </div>
-                </div>
-
-                {activeEvent.shortDescription && (
-                  <p className="mt-3 max-w-prose text-sm leading-relaxed text-[#44403C] dark:text-[#CBD5E1]">
-                    {activeEvent.shortDescription}
-                  </p>
-                )}
-
-                {activeEvent.tags.length > 0 && (
-                  <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1.5">
-                    {activeEvent.tags.map((tag) => {
-                      const active = selectedTag === tag.label;
-                      return (
-                        <button
-                          key={tag.id}
-                          type="button"
-                          onClick={() => onSelectTagFilter(tag.label)}
-                          title={`Filtra per etichetta "${tag.label}"`}
-                          className={`inline-flex items-center gap-1.5 text-xs font-medium hover:underline cursor-pointer ${
-                            active
-                              ? 'text-[#1E3A8A] underline dark:text-[#FBBF24]'
-                              : 'text-[#44403C] dark:text-[#CBD5E1]'
-                          }`}
-                        >
-                          <span
-                            className="h-2 w-2 shrink-0 rounded-[2px]"
-                            style={{ backgroundColor: tag.color }}
-                            aria-hidden="true"
-                          />
-                          <span>{tag.label}</span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                )}
-              </div>
-
-              <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+      {/* Responsive Bottom Sheet / Slide-Over Drawer for Event Reading (zero background scroll shift) */}
+      <ResponsiveDrawerSheet
+        isOpen={Boolean(activeEvent && isPanelOpen)}
+        onClose={() => {
+          if (activeEvent) onToggleExpand(activeEvent.id);
+        }}
+        title={activeEvent?.title ?? ''}
+        subtitle={
+          activeEvent
+            ? `${activeEvent.displayDate} · ${activeEvent.macroEpoch}`
+            : undefined
+        }
+        accentTopClass={activePalette.topAccentClass}
+        closeAriaLabel="Chiudi pannello approfondimento"
+        testId="horizontal-detail-panel"
+        headerBadge={
+          activeEvent ? (
+            <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs">
+              <span className="inline-flex items-center gap-2">
+                <span
+                  aria-hidden="true"
+                  className={`h-2.5 w-2.5 shrink-0 rounded-full ring-2 ${activePalette.nodeClass}`}
+                />
+                <span className="font-mono font-medium tabular-nums text-[#78716C] dark:text-[#9CA3AF]">
+                  Nodo {String(activeIndex + 1).padStart(2, '0')} di {events.length}
+                </span>
+              </span>
+              {activeEvent.scriptureRefs && (
+                <span className="font-medium text-[#78350F] dark:text-[#FCD34D]">
+                  {activeEvent.scriptureRefs}
+                </span>
+              )}
+            </div>
+          ) : undefined
+        }
+        footer={
+          activeEvent ? (
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
                 <button
                   type="button"
                   onClick={() => onEdit(activeEvent)}
                   aria-label={`Modifica "${activeEvent.title}"`}
-                  className="inline-flex items-center gap-1.5 rounded-md border border-[#E5DFD3] bg-[#FBF9F5] px-2.5 py-1.5 text-xs font-medium text-[#1C1917] hover:bg-[#F2EEE6] dark:border-[#2A313C] dark:bg-[#0D1117] dark:text-[#F3F0E8] dark:hover:bg-[#212834] transition-colors cursor-pointer"
+                  className="inline-flex min-h-[40px] items-center gap-1.5 rounded-md border border-[#E5DFD3] bg-[#FFFFFF] px-3 py-1.5 text-xs font-medium text-[#1C1917] hover:bg-[#F2EEE6] dark:border-[#2A313C] dark:bg-[#0D1117] dark:text-[#F3F0E8] dark:hover:bg-[#212834] transition-colors cursor-pointer"
                 >
                   <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>Modifica</span>
@@ -892,34 +799,39 @@ export function HorizontalTimeline({
                   type="button"
                   onClick={() => onDelete(activeEvent)}
                   aria-label={`Elimina "${activeEvent.title}"`}
-                  className="inline-flex items-center gap-1.5 rounded-md border border-[#E5DFD3] bg-[#FBF9F5] px-2.5 py-1.5 text-xs font-medium text-[#9A3412] hover:bg-[#9A3412]/10 dark:border-[#2A313C] dark:bg-[#0D1117] dark:text-[#FDBA74] dark:hover:bg-[#EA580C]/15 transition-colors cursor-pointer"
+                  className="inline-flex min-h-[40px] items-center gap-1.5 rounded-md border border-[#E5DFD3] bg-[#FFFFFF] px-3 py-1.5 text-xs font-medium text-[#9A3412] hover:bg-[#9A3412]/10 dark:border-[#2A313C] dark:bg-[#0D1117] dark:text-[#FDBA74] dark:hover:bg-[#EA580C]/15 transition-colors cursor-pointer"
                 >
                   <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>Elimina</span>
                 </button>
-                <button
-                  type="button"
-                  onClick={() => onToggleExpand(activeEvent.id)}
-                  aria-expanded={true}
-                  aria-controls={`accordion-body-${activeEvent.id}`}
-                  className="inline-flex items-center gap-1.5 rounded-md border border-[#1E3A8A] bg-[#1E3A8A] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#172E6E] dark:border-[#D97706] dark:bg-[#D97706] dark:text-[#0D1117] dark:hover:bg-[#F59E0B] transition-colors whitespace-nowrap cursor-pointer"
-                >
-                  <X className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>Chiudi</span>
-                </button>
               </div>
+              <button
+                type="button"
+                onClick={() => onToggleExpand(activeEvent.id)}
+                className="inline-flex min-h-[40px] items-center justify-center rounded-md bg-[#1E3A8A] px-4 py-1.5 text-xs font-semibold text-white hover:bg-[#172E6E] dark:bg-[#D97706] dark:text-[#0D1117] dark:hover:bg-[#F59E0B] transition-colors cursor-pointer"
+              >
+                Chiudi
+              </button>
             </div>
-          </div>
-
-          <TimelineEventDetails
-            event={activeEvent}
-            id={`accordion-body-${activeEvent.id}`}
-            onEdit={onEdit}
-            onUpdatePersonalNotes={onUpdatePersonalNotes}
-            onUpdateEventFields={onUpdateEventFields}
-          />
-        </section>
-      )}
+          ) : undefined
+        }
+      >
+        {activeEvent && (
+          <ErrorBoundary sectionTitle="Dettagli Evento">
+            <TimelineEventDetails
+              event={activeEvent}
+              id={`accordion-body-${activeEvent.id}`}
+              showIdentitySection
+              onEdit={onEdit}
+              onUpdatePersonalNotes={onUpdatePersonalNotes}
+              onUpdateEventFields={onUpdateEventFields}
+              onSelectTagFilter={onSelectTagFilter}
+              selectedTag={selectedTag}
+              className="rounded-md border border-[#E5DFD3] dark:border-[#2A313C]"
+            />
+          </ErrorBoundary>
+        )}
+      </ResponsiveDrawerSheet>
     </div>
   );
 }

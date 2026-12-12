@@ -19,6 +19,7 @@ interface TimelineEventCardProps {
   layout: ViewLayout;
   isExpanded: boolean;
   onToggleExpand: (id: string) => void;
+  onOpenDrawer?: (event: ComputedTimelineEvent) => void;
   onEdit: (event: ComputedTimelineEvent) => void;
   onDelete: (event: ComputedTimelineEvent) => void;
   onUpdatePersonalNotes: (id: string, notes: string) => void;
@@ -35,6 +36,7 @@ export function TimelineEventCard({
   layout,
   isExpanded,
   onToggleExpand,
+  onOpenDrawer,
   onEdit,
   onDelete,
   onUpdatePersonalNotes,
@@ -59,12 +61,20 @@ export function TimelineEventCard({
         : `+${formatItalianNumber(event.yearsFromPrevious)} anni da "${event.previousEventTitle}"`
       : null;
 
+  const handleOpenDetails = () => {
+    if (layout === 'vertical' && onOpenDrawer && !isExpanded) {
+      onOpenDrawer(event);
+      return;
+    }
+    onToggleExpand(event.id);
+  };
+
   return (
     <article
       data-testid={`timeline-card-${event.id}`}
       className={
         layout === 'vertical'
-          ? 'relative pl-8 sm:pl-12'
+          ? 'relative min-w-0 pl-7 sm:pl-12'
           : 'relative flex w-[340px] sm:w-[400px] shrink-0 flex-col pt-8'
       }
     >
@@ -87,14 +97,14 @@ export function TimelineEventCard({
 
       {/* Card Surface: single-level elevation, top hairline color accent, NO left border */}
       <div
-        className={`flex flex-col justify-between rounded-lg border border-t-2 border-[#E5DFD3] bg-[#FFFFFF] shadow-xs transition-colors dark:border-[#2A313C] dark:bg-[#161B22] ${
+        className={`flex min-w-0 flex-col justify-between rounded-lg border border-t-2 border-[#E5DFD3] bg-[#FFFFFF] shadow-xs transition-colors dark:border-[#2A313C] dark:bg-[#161B22] ${
           layout === 'horizontal' ? 'h-full' : ''
         } ${palette.topAccentClass}`}
       >
         {/* Header / Summary */}
-        <div className="flex flex-1 flex-col p-5 sm:p-6">
+        <div className="flex flex-1 flex-col p-4 sm:p-6">
           {/* Top Metadata Row: Unboxed text with typographic separators */}
-          <div className="flex items-start justify-between gap-3">
+          <div className="flex items-start justify-between gap-2 sm:gap-3">
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs">
                 <span className="font-mono font-medium tabular-nums text-[#78716C] dark:text-[#9CA3AF]">
@@ -152,7 +162,7 @@ export function TimelineEventCard({
                 type="button"
                 onClick={() => onEdit(event)}
                 aria-label={`Modifica "${event.title}"`}
-                className="inline-flex items-center gap-1 rounded px-2 py-1 text-xs font-medium text-[#57534E] hover:bg-[#F2EEE6] hover:text-[#1C1917] dark:text-[#9CA3AF] dark:hover:bg-[#212834] dark:hover:text-[#F3F0E8] transition-colors cursor-pointer"
+                className="inline-flex min-h-[34px] items-center gap-1 rounded px-2 py-1 text-xs font-medium text-[#57534E] hover:bg-[#F2EEE6] hover:text-[#1C1917] dark:text-[#9CA3AF] dark:hover:bg-[#212834] dark:hover:text-[#F3F0E8] transition-colors cursor-pointer"
               >
                 <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
                 {layout === 'vertical' && (
@@ -163,7 +173,7 @@ export function TimelineEventCard({
                 type="button"
                 onClick={() => onDelete(event)}
                 aria-label={`Elimina "${event.title}"`}
-                className="inline-flex items-center gap-1 rounded px-2 py-1 text-xs font-medium text-[#9A3412] hover:bg-[#9A3412]/10 dark:text-[#FDBA74] dark:hover:bg-[#EA580C]/15 transition-colors cursor-pointer"
+                className="inline-flex min-h-[34px] items-center gap-1 rounded px-2 py-1 text-xs font-medium text-[#9A3412] hover:bg-[#9A3412]/10 dark:text-[#FDBA74] dark:hover:bg-[#EA580C]/15 transition-colors cursor-pointer"
               >
                 <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                 {layout === 'vertical' && (
@@ -174,7 +184,7 @@ export function TimelineEventCard({
           </div>
 
           {/* Title */}
-          <h3 className="mt-2.5 font-serif text-2xl font-semibold leading-snug text-[#1C1917] dark:text-[#F3F0E8]">
+          <h3 className="mt-2.5 font-serif text-xl sm:text-2xl font-semibold leading-snug text-[#1C1917] dark:text-[#F3F0E8] break-words">
             {event.title}
           </h3>
 
@@ -213,16 +223,16 @@ export function TimelineEventCard({
             {event.shortDescription}
           </p>
 
-          {/* Footer: Unboxed Colored Tags + Accordion Toggle */}
+          {/* Footer: Unboxed Colored Tags + Accordion/Drawer Toggle */}
           <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
+            <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1.5">
               {event.tags.map((tag) => (
                 <button
                   key={tag.id}
                   type="button"
                   onClick={() => onSelectTagFilter(tag.label)}
                   title={`Filtra per etichetta "${tag.label}"`}
-                  className="inline-flex items-center gap-1.5 text-xs font-medium text-[#44403C] hover:underline dark:text-[#CBD5E1] cursor-pointer"
+                  className="inline-flex min-h-[28px] items-center gap-1.5 text-xs font-medium text-[#44403C] hover:underline dark:text-[#CBD5E1] cursor-pointer"
                 >
                   <span
                     className="h-2 w-2 shrink-0 rounded-[2px]"
@@ -236,10 +246,10 @@ export function TimelineEventCard({
 
             <button
               type="button"
-              onClick={() => onToggleExpand(event.id)}
+              onClick={handleOpenDetails}
               aria-expanded={isExpanded}
               aria-controls={`accordion-body-${event.id}`}
-              className="inline-flex items-center gap-1.5 rounded-md border border-[#E5DFD3] bg-[#FBF9F5] px-3 py-1.5 text-xs font-semibold text-[#1E3A8A] hover:bg-[#F2EEE6] dark:border-[#2A313C] dark:bg-[#0D1117] dark:text-[#93C5FD] dark:hover:bg-[#212834] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              className="inline-flex min-h-[36px] items-center gap-1.5 rounded-md border border-[#E5DFD3] bg-[#FBF9F5] px-3 py-1.5 text-xs font-semibold text-[#1E3A8A] hover:bg-[#F2EEE6] dark:border-[#2A313C] dark:bg-[#0D1117] dark:text-[#93C5FD] dark:hover:bg-[#212834] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
               <span>
                 {isExpanded ? 'Chiudi approfondimento' : 'Apri approfondimento'}
@@ -253,10 +263,11 @@ export function TimelineEventCard({
           </div>
         </div>
 
-        {/* Expandable Accordion Content */}
+        {/* Expandable Accordion Content (for Espandi Tutti or horizontal card fallback) */}
         {isExpanded && (
           <TimelineEventDetails
             event={event}
+            id={`accordion-body-${event.id}`}
             onEdit={onEdit}
             onUpdatePersonalNotes={onUpdatePersonalNotes}
             onUpdateEventFields={onUpdateEventFields}

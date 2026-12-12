@@ -223,16 +223,16 @@ export function QuizReviewView({ events }: QuizReviewViewProps) {
           </div>
         </div>
       ) : (
-        <div className="rounded-lg border border-[#E5DFD3] bg-[#FFFFFF] p-6 shadow-xs dark:border-[#2A313C] dark:bg-[#161B22] sm:p-8">
+        <div className="rounded-lg border border-[#E5DFD3] bg-[#FFFFFF] p-4 shadow-xs dark:border-[#2A313C] dark:bg-[#161B22] sm:p-8">
           {/* Progress Header */}
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#F2EEE6] pb-4 dark:border-[#212834]">
-            <div className="flex items-center gap-2 text-xs font-mono font-semibold text-[#57534E] dark:text-[#9CA3AF]">
-              <HelpCircle className="h-4 w-4 text-[#1E3A8A] dark:text-[#93C5FD]" aria-hidden="true" />
+            <div className="flex min-w-0 items-center gap-2 text-xs font-mono font-semibold text-[#57534E] dark:text-[#9CA3AF]">
+              <HelpCircle className="h-4 w-4 shrink-0 text-[#1E3A8A] dark:text-[#93C5FD]" aria-hidden="true" />
               <span>
                 Domanda {currentIndex + 1} di {questions.length}
               </span>
               <span aria-hidden="true">·</span>
-              <span className="text-[#78350F] dark:text-[#FBBF24]">
+              <span className="truncate text-[#78350F] dark:text-[#FBBF24]">
                 {activeQuestion.category}
               </span>
             </div>
@@ -252,7 +252,7 @@ export function QuizReviewView({ events }: QuizReviewViewProps) {
           </div>
 
           {/* Question Prompt */}
-          <h3 className="mt-6 font-serif text-2xl font-semibold leading-snug text-[#1C1917] dark:text-[#F3F0E8]">
+          <h3 className="mt-6 font-serif text-xl sm:text-2xl font-semibold leading-snug text-[#1C1917] dark:text-[#F3F0E8]">
             {activeQuestion.prompt}
           </h3>
 
@@ -284,15 +284,15 @@ export function QuizReviewView({ events }: QuizReviewViewProps) {
                   type="button"
                   disabled={hasAnswered}
                   onClick={() => handleSelectOption(idx)}
-                  className={`flex w-full items-center justify-between gap-3 rounded-md border px-4 py-3 text-left text-sm font-medium transition-colors ${
+                  className={`flex min-h-[46px] w-full items-center justify-between gap-3 rounded-md border px-4 py-3 text-left text-sm font-medium transition-colors ${
                     hasAnswered ? 'cursor-default' : 'cursor-pointer'
                   } ${stateClasses}`}
                 >
-                  <div className="flex items-center gap-3">
+                  <div className="flex min-w-0 items-center gap-3">
                     <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded border border-current/25 font-mono text-xs font-semibold">
                       {String.fromCharCode(65 + idx)}
                     </span>
-                    <span>{option}</span>
+                    <span className="break-words">{option}</span>
                   </div>
                   {hasAnswered && isCorrectOption && (
                     <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
