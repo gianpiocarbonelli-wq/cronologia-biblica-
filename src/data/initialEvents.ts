@@ -1,6 +1,7 @@
 import type { TimelineEvent } from '../types/timeline';
+import { HISTORICAL_CATALOG_EVENTS } from './historicalCatalogEvents';
 
-export const INITIAL_TIMELINE_EVENTS: TimelineEvent[] = [
+export const CORE_TIMELINE_EVENTS: TimelineEvent[] = [
   {
     id: 'creative-days',
     title: 'I Sei Giorni Creativi',
@@ -519,4 +520,9 @@ export const INITIAL_TIMELINE_EVENTS: TimelineEvent[] = [
     media: [],
     isDefault: true,
   },
+];
+
+export const INITIAL_TIMELINE_EVENTS: TimelineEvent[] = [
+  ...CORE_TIMELINE_EVENTS,
+  ...HISTORICAL_CATALOG_EVENTS,
 ];

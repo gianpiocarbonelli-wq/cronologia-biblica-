@@ -4,7 +4,11 @@ import {
   Pencil,
   Trash2,
 } from 'lucide-react';
-import type { ComputedTimelineEvent, ViewLayout } from '../types/timeline';
+import type {
+  ComputedTimelineEvent,
+  TimelineEditableDetailsPatch,
+  ViewLayout,
+} from '../types/timeline';
 import { formatItalianNumber } from '../utils/chronology';
 import { CARD_COLOR_MAP } from '../utils/themeTokens';
 import { TimelineEventDetails } from './TimelineEventDetails';
@@ -18,6 +22,10 @@ interface TimelineEventCardProps {
   onEdit: (event: ComputedTimelineEvent) => void;
   onDelete: (event: ComputedTimelineEvent) => void;
   onUpdatePersonalNotes: (id: string, notes: string) => void;
+  onUpdateEventFields?: (
+    id: string,
+    patch: TimelineEditableDetailsPatch
+  ) => void;
   onSelectTagFilter: (tagLabel: string) => void;
 }
 
@@ -30,6 +38,7 @@ export function TimelineEventCard({
   onEdit,
   onDelete,
   onUpdatePersonalNotes,
+  onUpdateEventFields,
   onSelectTagFilter,
 }: TimelineEventCardProps) {
   const palette = CARD_COLOR_MAP[event.color] ?? CARD_COLOR_MAP.lapis;
@@ -250,6 +259,7 @@ export function TimelineEventCard({
             event={event}
             onEdit={onEdit}
             onUpdatePersonalNotes={onUpdatePersonalNotes}
+            onUpdateEventFields={onUpdateEventFields}
           />
         )}
       </div>

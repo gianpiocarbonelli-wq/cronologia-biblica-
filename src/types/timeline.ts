@@ -44,6 +44,9 @@ export interface TimelineEvent {
   detailedDescription: string;
   scriptureRefs?: string;
   parallelInfo: string;
+  charactersRoles?: string;
+  placesItineraries?: string;
+  calculationDetails?: string;
   worldCivilization?: string;
   worldHistoryContext?: string;
   archaeologyEvidence?: string;
@@ -53,6 +56,17 @@ export interface TimelineEvent {
   media: MediaItem[];
   isDefault?: boolean;
 }
+
+export type TimelineEditableDetailsPatch = Partial<
+  Pick<
+    TimelineEvent,
+    | 'charactersRoles'
+    | 'placesItineraries'
+    | 'parallelInfo'
+    | 'calculationDetails'
+    | 'personalNotes'
+  >
+>;
 
 export interface ComputedTimelineEvent extends TimelineEvent {
   sortKey: number;

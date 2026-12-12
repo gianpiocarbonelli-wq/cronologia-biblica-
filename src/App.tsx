@@ -7,6 +7,7 @@ import type {
   ComputedTimelineEvent,
   MacroEpoch,
   TagItem,
+  TimelineEditableDetailsPatch,
   TimelineEvent,
   ViewLayout,
 } from './types/timeline';
@@ -32,6 +33,14 @@ const STORAGE_EVENTS_V1_KEY = 'cronologia_biblica_events_v1';
 const STORAGE_EVENTS_KEY = 'cronologia_biblica_events_v2';
 const STORAGE_PREFS_KEY = 'cronologia_biblica_prefs_v1';
 const STORAGE_HORIZONTAL_DEFAULT_KEY = 'cronologia_biblica_horizontal_default_v1';
+const STORAGE_CATALOG_V3_MERGED_KEY = 'cronologia_biblica_catalog_v3_merged';
+
+function mergeMissingCatalogEvents(existing: TimelineEvent[]): TimelineEvent[] {
+  const existingIds = new Set(existing.map((ev) => ev.id));
+  const missing = INITIAL_TIMELINE_EVENTS.filter((ev) => !existingIds.has(ev.id));
+  if (missing.length === 0) return existing;
+  return [...existing, ...missing];
+}
 
 function loadInitialEvents(): TimelineEvent[] {
   try {
@@ -39,7 +48,13 @@ function loadInitialEvents(): TimelineEvent[] {
     if (rawV2) {
       const parsed = JSON.parse(rawV2);
       const validation = validateImportedTimelineJson(parsed);
-      if (validation.ok) return validation.events;
+      if (validation.ok) {
+        if (!localStorage.getItem(STORAGE_CATALOG_V3_MERGED_KEY)) {
+          localStorage.setItem(STORAGE_CATALOG_V3_MERGED_KEY, '1');
+          return mergeMissingCatalogEvents(validation.events);
+        }
+        return validation.events;
+      }
     }
 
     // Preserve any user-created non-default events or notes from v1 if present
@@ -58,10 +73,12 @@ function loadInitialEvents(): TimelineEvent[] {
           ...ev,
           personalNotes: notesById.get(ev.id) ?? ev.personalNotes,
         }));
+        localStorage.setItem(STORAGE_CATALOG_V3_MERGED_KEY, '1');
         return [...upgradedDefaults, ...customFromV1];
       }
     }
 
+    localStorage.setItem(STORAGE_CATALOG_V3_MERGED_KEY, '1');
     return INITIAL_TIMELINE_EVENTS;
   } catch {
     return INITIAL_TIMELINE_EVENTS;
@@ -256,6 +273,15 @@ export default function App() {
   const handleUpdatePersonalNotes = (id: string, notes: string) => {
     setEvents((prev) =>
       prev.map((ev) => (ev.id === id ? { ...ev, personalNotes: notes } : ev))
+    );
+  };
+
+  const handleUpdateEventFields = (
+    id: string,
+    patch: TimelineEditableDetailsPatch
+  ) => {
+    setEvents((prev) =>
+      prev.map((ev) => (ev.id === id ? { ...ev, ...patch } : ev))
     );
   };
 
@@ -494,6 +520,7 @@ export default function App() {
                       onEdit={handleOpenEditModal}
                       onDelete={setDeleteTarget}
                       onUpdatePersonalNotes={handleUpdatePersonalNotes}
+                      onUpdateEventFields={handleUpdateEventFields}
                       onSelectTagFilter={(label) =>
                         setSelectedTag((curr) =>
                           curr === label ? 'ALL' : label
@@ -512,6 +539,7 @@ export default function App() {
                   onEdit={handleOpenEditModal}
                   onDelete={setDeleteTarget}
                   onUpdatePersonalNotes={handleUpdatePersonalNotes}
+                  onUpdateEventFields={handleUpdateEventFields}
                   onSelectTagFilter={(label) =>
                     setSelectedTag((curr) => (curr === label ? 'ALL' : label))
                   }
@@ -582,7 +610,7 @@ export default function App() {
       <ConfirmDialog
         isOpen={resetConfirmOpen}
         title="Ripristinare i dati predefiniti?"
-        message="Tutti gli eventi personalizzati e le note modificate saranno sostituiti dai 18 nodi cronologici originali. Ti consigliamo di esportare prima un backup in JSON."
+        message={`Tutti gli eventi personalizzati e le note modificate saranno sostituiti dai ${INITIAL_TIMELINE_EVENTS.length} nodi cronologici predefiniti. Ti consigliamo di esportare prima un backup in JSON.`}
         confirmLabel="Ripristina Predefiniti"
         danger
         onConfirm={handleConfirmReset}

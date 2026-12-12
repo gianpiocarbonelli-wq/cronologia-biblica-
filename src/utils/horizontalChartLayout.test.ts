@@ -1,12 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { INITIAL_TIMELINE_EVENTS } from '../data/initialEvents';
+import {
+  CORE_TIMELINE_EVENTS,
+  INITIAL_TIMELINE_EVENTS,
+} from '../data/initialEvents';
 import type { TimelineEvent } from '../types/timeline';
 import { sortAndComputeTimeline } from './chronology';
 import { computeHorizontalChartLayout } from './horizontalChartLayout';
 
-test('computeHorizontalChartLayout places all 18 events monotonically with exact bands and no sub-lane overlap', () => {
-  const computed = sortAndComputeTimeline(INITIAL_TIMELINE_EVENTS);
+test('computeHorizontalChartLayout places all 18 core events monotonically with exact bands and no sub-lane overlap', () => {
+  const computed = sortAndComputeTimeline(CORE_TIMELINE_EVENTS);
   const layout = computeHorizontalChartLayout(computed, 'standard');
 
   assert.equal(layout.bands.length, 5);
@@ -58,6 +61,45 @@ test('computeHorizontalChartLayout places all 18 events monotonically with exact
           currLeft > prevRight,
           `Overlap detected in band "${band.macroEpoch}" lane ${lane}`
         );
+      }
+    }
+  }
+});
+
+test('computeHorizontalChartLayout packs full expanded catalog without header or sub-lane overlap', () => {
+  const computed = sortAndComputeTimeline(INITIAL_TIMELINE_EVENTS);
+  const layout = computeHorizontalChartLayout(computed, 'standard');
+
+  assert.equal(layout.bands.length, 5);
+  const allItems = layout.bands.flatMap((b) => b.items);
+  assert.equal(allItems.length, INITIAL_TIMELINE_EVENTS.length);
+
+  // Verify range bar for Paul's missionary journey and undated neutral placement
+  const paulJourney = allItems.find((i) => i.event.id === 'cat-ev-49-52-ca-paul-2nd-journey');
+  assert.ok(paulJourney);
+  assert.equal(paulJourney.isRange, true);
+  assert.ok(paulJourney.barEndX > paulJourney.barStartX);
+
+  const ascension = allItems.find((i) => i.event.id === 'cat-gospel-ascension-25-iyyar');
+  assert.ok(ascension);
+  assert.equal(ascension.dateKind, 'undated');
+  assert.equal(ascension.isDated, false);
+
+  for (let b = 1; b < layout.bands.length; b++) {
+    assert.ok(layout.bands[b].startX > layout.bands[b - 1].endX);
+  }
+
+  for (const band of layout.bands) {
+    for (let lane = 0; lane < band.subLaneCount; lane++) {
+      const laneItems = band.items
+        .filter((i) => i.subLane === lane)
+        .sort((a, b) => a.cardLeft - b.cardLeft);
+      for (let idx = 1; idx < laneItems.length; idx++) {
+        const prev = laneItems[idx - 1];
+        const curr = laneItems[idx];
+        const prevRight = Math.max(prev.barEndX, prev.cardLeft + prev.cardWidth);
+        const currLeft = Math.min(curr.barStartX, curr.cardLeft);
+        assert.ok(currLeft > prevRight);
       }
     }
   }

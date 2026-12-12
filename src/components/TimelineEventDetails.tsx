@@ -3,17 +3,26 @@ import {
   ExternalLink,
   Image as ImageIcon,
   MapPin,
+  Pencil,
   Plus,
   Video,
 } from 'lucide-react';
-import type { ComputedTimelineEvent } from '../types/timeline';
+import type {
+  ComputedTimelineEvent,
+  TimelineEditableDetailsPatch,
+} from '../types/timeline';
 import { extractVimeoId, extractYouTubeId } from '../utils/chronology';
+import { CARD_COLOR_MAP } from '../utils/themeTokens';
 
 interface TimelineEventDetailsProps {
   event: ComputedTimelineEvent;
   id?: string;
   onEdit: (event: ComputedTimelineEvent) => void;
   onUpdatePersonalNotes: (id: string, notes: string) => void;
+  onUpdateEventFields?: (
+    id: string,
+    patch: TimelineEditableDetailsPatch
+  ) => void;
   className?: string;
 }
 
@@ -73,12 +82,22 @@ export function TimelineEventDetails({
   id,
   onEdit,
   onUpdatePersonalNotes,
+  onUpdateEventFields,
   className = '',
 }: TimelineEventDetailsProps) {
   const videoItems = event.media.filter((m) => m.type === 'video');
   const imageItems = event.media.filter((m) => m.type === 'image');
   const mapItems = event.media.filter((m) => m.type === 'map');
   const linkItems = event.media.filter((m) => m.type === 'link');
+  const palette = CARD_COLOR_MAP[event.color] ?? CARD_COLOR_MAP.lapis;
+
+  const updateField = (patch: TimelineEditableDetailsPatch) => {
+    if (onUpdateEventFields) {
+      onUpdateEventFields(event.id, patch);
+    } else if (patch.personalNotes !== undefined) {
+      onUpdatePersonalNotes(event.id, patch.personalNotes);
+    }
+  };
 
   return (
     <div
@@ -100,38 +119,161 @@ export function TimelineEventDetails({
         )}
       </div>
 
-      {/* 2. Informazioni Parallele */}
-      <div className="border-t border-[#E5DFD3] pt-4 dark:border-[#2A313C]">
-        <h4 className="text-xs font-semibold uppercase tracking-wider text-[#57534E] dark:text-[#9CA3AF]">
-          Informazioni Parallele
-        </h4>
-        <p className="mt-2 max-w-prose text-sm leading-relaxed text-[#44403C] dark:text-[#CBD5E1]">
-          {event.parallelInfo ||
-            'Nessuna nota storica o genealogica parallela inserita.'}
-        </p>
+      {/* 2. Personaggi / Ruoli e Luoghi / Itinerari (Freely Editable) */}
+      <div className="grid grid-cols-1 gap-4 border-t border-[#E5DFD3] pt-4 sm:grid-cols-2 dark:border-[#2A313C]">
+        <div>
+          <div className="flex items-center justify-between gap-2">
+            <label
+              htmlFor={`characters-roles-${event.id}`}
+              className="text-xs font-semibold uppercase tracking-wider text-[#57534E] dark:text-[#9CA3AF]"
+            >
+              Personaggi / Ruoli
+            </label>
+          </div>
+          <textarea
+            id={`characters-roles-${event.id}`}
+            rows={2}
+            value={event.charactersRoles ?? ''}
+            onChange={(e) => updateField({ charactersRoles: e.target.value })}
+            placeholder="Inserisci personaggi o ruoli coinvolti..."
+            className="mt-2 w-full rounded-md border border-[#D6CEBE] bg-[#FFFFFF] p-2.5 text-sm text-[#1C1917] placeholder:text-[#78716C] focus:border-[#1E3A8A] focus:outline-none focus:ring-2 focus:ring-[#1E3A8A]/20 dark:border-[#2A313C] dark:bg-[#0D1117] dark:text-[#F3F0E8] dark:placeholder:text-[#6B7280] dark:focus:border-[#D97706]"
+          />
+        </div>
+
+        <div>
+          <div className="flex items-center justify-between gap-2">
+            <label
+              htmlFor={`places-itineraries-${event.id}`}
+              className="text-xs font-semibold uppercase tracking-wider text-[#57534E] dark:text-[#9CA3AF]"
+            >
+              Luoghi / Itinerari
+            </label>
+          </div>
+          <textarea
+            id={`places-itineraries-${event.id}`}
+            rows={2}
+            value={event.placesItineraries ?? ''}
+            onChange={(e) => updateField({ placesItineraries: e.target.value })}
+            placeholder="Inserisci città, regioni o spostamenti..."
+            className="mt-2 w-full rounded-md border border-[#D6CEBE] bg-[#FFFFFF] p-2.5 text-sm text-[#1C1917] placeholder:text-[#78716C] focus:border-[#1E3A8A] focus:outline-none focus:ring-2 focus:ring-[#1E3A8A]/20 dark:border-[#2A313C] dark:bg-[#0D1117] dark:text-[#F3F0E8] dark:placeholder:text-[#6B7280] dark:focus:border-[#D97706]"
+          />
+        </div>
       </div>
 
-      {/* 3. Note Personali (Inline Editable) */}
+      {/* 3. Informazioni Parallele / Sincronismi (Freely Editable) */}
       <div className="border-t border-[#E5DFD3] pt-4 dark:border-[#2A313C]">
         <div className="flex items-center justify-between gap-2">
           <label
-            htmlFor={`personal-notes-${event.id}`}
+            htmlFor={`parallel-info-${event.id}`}
             className="text-xs font-semibold uppercase tracking-wider text-[#57534E] dark:text-[#9CA3AF]"
           >
-            Note Personali
+            Informazioni Parallele / Sincronismi
           </label>
           <span className="text-[11px] text-[#78716C] dark:text-[#9CA3AF]">
             Salvataggio automatico attivo
           </span>
         </div>
         <textarea
-          id={`personal-notes-${event.id}`}
-          rows={3}
-          value={event.personalNotes}
-          onChange={(e) => onUpdatePersonalNotes(event.id, e.target.value)}
-          placeholder="Scrivi qui le tue osservazioni personali, collegamenti o studi su questo evento..."
+          id={`parallel-info-${event.id}`}
+          rows={2}
+          value={event.parallelInfo}
+          onChange={(e) => updateField({ parallelInfo: e.target.value })}
+          placeholder="Inserisci potenze mondiali, contesti storici o eventi concomitanti..."
           className="mt-2 w-full rounded-md border border-[#D6CEBE] bg-[#FFFFFF] p-3 text-sm text-[#1C1917] placeholder:text-[#78716C] focus:border-[#1E3A8A] focus:outline-none focus:ring-2 focus:ring-[#1E3A8A]/20 dark:border-[#2A313C] dark:bg-[#0D1117] dark:text-[#F3F0E8] dark:placeholder:text-[#6B7280] dark:focus:border-[#D97706]"
         />
+        {(event.worldCivilization || event.archaeologyEvidence) && (
+          <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-[#57534E] dark:text-[#9CA3AF]">
+            {event.worldCivilization && (
+              <span>Civiltà: {event.worldCivilization}</span>
+            )}
+            {event.archaeologyEvidence && (
+              <span>Archeologia: {event.archaeologyEvidence}</span>
+            )}
+          </div>
+        )}
+      </div>
+
+      {/* 4. Calcoli e Note di Approfondimento (Inline Editable with Autosave) */}
+      <div className="space-y-4 border-t border-[#E5DFD3] pt-4 dark:border-[#2A313C]">
+        <div>
+          <div className="flex items-center justify-between gap-2">
+            <label
+              htmlFor={`calculation-details-${event.id}`}
+              className="text-xs font-semibold uppercase tracking-wider text-[#57534E] dark:text-[#9CA3AF]"
+            >
+              Calcoli / Passaggi di Approfondimento
+            </label>
+            <span className="text-[11px] text-[#78716C] dark:text-[#9CA3AF]">
+              Salvataggio automatico attivo
+            </span>
+          </div>
+          <textarea
+            id={`calculation-details-${event.id}`}
+            rows={2}
+            value={event.calculationDetails ?? ''}
+            onChange={(e) => updateField({ calculationDetails: e.target.value })}
+            placeholder="Inserisci passaggi di calcolo cronologico o riferimenti specifici..."
+            className="mt-2 w-full rounded-md border border-[#D6CEBE] bg-[#FFFFFF] p-3 text-sm text-[#1C1917] placeholder:text-[#78716C] focus:border-[#1E3A8A] focus:outline-none focus:ring-2 focus:ring-[#1E3A8A]/20 dark:border-[#2A313C] dark:bg-[#0D1117] dark:text-[#F3F0E8] dark:placeholder:text-[#6B7280] dark:focus:border-[#D97706]"
+          />
+        </div>
+
+        <div>
+          <div className="flex items-center justify-between gap-2">
+            <label
+              htmlFor={`personal-notes-${event.id}`}
+              className="text-xs font-semibold uppercase tracking-wider text-[#57534E] dark:text-[#9CA3AF]"
+            >
+              Note Personali
+            </label>
+            <span className="text-[11px] text-[#78716C] dark:text-[#9CA3AF]">
+              Salvataggio automatico attivo
+            </span>
+          </div>
+          <textarea
+            id={`personal-notes-${event.id}`}
+            rows={3}
+            value={event.personalNotes}
+            onChange={(e) => updateField({ personalNotes: e.target.value })}
+            placeholder="Scrivi qui le tue osservazioni personali, collegamenti o studi su questo evento..."
+            className="mt-2 w-full rounded-md border border-[#D6CEBE] bg-[#FFFFFF] p-3 text-sm text-[#1C1917] placeholder:text-[#78716C] focus:border-[#1E3A8A] focus:outline-none focus:ring-2 focus:ring-[#1E3A8A]/20 dark:border-[#2A313C] dark:bg-[#0D1117] dark:text-[#F3F0E8] dark:placeholder:text-[#6B7280] dark:focus:border-[#D97706]"
+          />
+        </div>
+      </div>
+
+      {/* 5. Etichette e Colore Scheda */}
+      <div className="border-t border-[#E5DFD3] pt-4 dark:border-[#2A313C]">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs">
+            <span className="font-semibold uppercase tracking-wider text-[#57534E] dark:text-[#9CA3AF]">
+              Colore &amp; Etichette:
+            </span>
+            <span className="inline-flex items-center gap-1.5 font-medium text-[#1C1917] dark:text-[#F3F0E8]">
+              <span
+                className="h-2.5 w-2.5 rounded-full"
+                style={{ backgroundColor: palette.hex }}
+                aria-hidden="true"
+              />
+              <span>{palette.label}</span>
+            </span>
+            {event.tags.length > 0 ? (
+              <span className="text-[#44403C] dark:text-[#CBD5E1]">
+                {event.tags.map((t) => t.label).join(' · ')}
+              </span>
+            ) : (
+              <span className="italic text-[#78716C] dark:text-[#9CA3AF]">
+                Nessuna etichetta
+              </span>
+            )}
+          </div>
+          <button
+            type="button"
+            onClick={() => onEdit(event)}
+            className="inline-flex items-center gap-1 text-xs font-medium text-[#1E3A8A] hover:underline dark:text-[#93C5FD] cursor-pointer"
+          >
+            <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>Modifica etichette e colore</span>
+          </button>
+        </div>
       </div>
 
       {/* 4. Multimedia e Link */}

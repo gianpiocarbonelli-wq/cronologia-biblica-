@@ -37,9 +37,12 @@ export function EventEditorModal({
   const [scriptureRefs, setScriptureRefs] = useState('');
   const [shortDescription, setShortDescription] = useState('');
   const [detailedDescription, setDetailedDescription] = useState('');
+  const [charactersRoles, setCharactersRoles] = useState('');
+  const [placesItineraries, setPlacesItineraries] = useState('');
   const [parallelInfo, setParallelInfo] = useState('');
   const [worldCivilization, setWorldCivilization] = useState('');
   const [archaeologyEvidence, setArchaeologyEvidence] = useState('');
+  const [calculationDetails, setCalculationDetails] = useState('');
   const [personalNotes, setPersonalNotes] = useState('');
   const [color, setColor] = useState<CardColorKey>('lapis');
   const [tags, setTags] = useState<TagItem[]>([]);
@@ -72,9 +75,12 @@ export function EventEditorModal({
       setScriptureRefs(editingEvent.scriptureRefs ?? '');
       setShortDescription(editingEvent.shortDescription);
       setDetailedDescription(editingEvent.detailedDescription);
+      setCharactersRoles(editingEvent.charactersRoles ?? '');
+      setPlacesItineraries(editingEvent.placesItineraries ?? '');
       setParallelInfo(editingEvent.parallelInfo);
       setWorldCivilization(editingEvent.worldCivilization ?? '');
       setArchaeologyEvidence(editingEvent.archaeologyEvidence ?? '');
+      setCalculationDetails(editingEvent.calculationDetails ?? '');
       setPersonalNotes(editingEvent.personalNotes);
       setColor(editingEvent.color);
       setTags(editingEvent.tags);
@@ -90,9 +96,12 @@ export function EventEditorModal({
       setScriptureRefs('');
       setShortDescription('');
       setDetailedDescription('');
+      setCharactersRoles('');
+      setPlacesItineraries('');
       setParallelInfo('');
       setWorldCivilization('');
       setArchaeologyEvidence('');
+      setCalculationDetails('');
       setPersonalNotes('');
       setColor('lapis');
       setTags([]);
@@ -166,7 +175,12 @@ export function EventEditorModal({
     let parsedYear: number | null = null;
     let parsedEndYear: number | null = null;
 
-    if (needsNumericYear) {
+    const keepsUndatedOverride =
+      Boolean(editingEvent?.displayDateOverride?.trim()) &&
+      editingEvent?.year == null &&
+      !yearInput.trim();
+
+    if (needsNumericYear && !keepsUndatedOverride) {
       const y = Number(yearInput);
       if (!Number.isFinite(y) || y < 1) {
         setFormError(
@@ -213,7 +227,10 @@ export function EventEditorModal({
       shortDescription: shortDescription.trim(),
       detailedDescription:
         detailedDescription.trim() || shortDescription.trim(),
+      charactersRoles: charactersRoles.trim() || undefined,
+      placesItineraries: placesItineraries.trim() || undefined,
       parallelInfo: parallelInfo.trim(),
+      calculationDetails: calculationDetails.trim() || undefined,
       worldCivilization: worldCivilization.trim() || undefined,
       worldHistoryContext: editingEvent?.worldHistoryContext,
       archaeologyEvidence: archaeologyEvidence.trim() || undefined,
@@ -330,14 +347,22 @@ export function EventEditorModal({
                     htmlFor="ev-year"
                     className="block text-xs font-semibold uppercase tracking-wider text-[#57534E] dark:text-[#9CA3AF]"
                   >
-                    Anno ({era === 'AEV' ? 'a.E.V.' : 'E.V.'}) *
+                    Anno ({era === 'AEV' ? 'a.E.V.' : 'E.V.'}){' '}
+                    {editingEvent?.displayDateOverride && editingEvent?.year == null
+                      ? `(opzionale: "${editingEvent.displayDateOverride}")`
+                      : '*'}
                   </label>
                   <input
                     id="ev-year"
                     type="number"
                     min={1}
                     step={1}
-                    required
+                    required={
+                      !(
+                        Boolean(editingEvent?.displayDateOverride?.trim()) &&
+                        editingEvent?.year == null
+                      )
+                    }
                     value={yearInput}
                     onChange={(e) => setYearInput(e.target.value)}
                     placeholder={era === 'AEV' ? 'Es. 2269' : 'Es. 33'}
@@ -487,19 +512,55 @@ export function EventEditorModal({
               />
             </div>
 
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div>
+                <label
+                  htmlFor="ev-characters-roles"
+                  className="block text-xs font-semibold uppercase tracking-wider text-[#57534E] dark:text-[#9CA3AF]"
+                >
+                  Personaggi / Ruoli coinvolti
+                </label>
+                <textarea
+                  id="ev-characters-roles"
+                  rows={2}
+                  value={charactersRoles}
+                  onChange={(e) => setCharactersRoles(e.target.value)}
+                  placeholder="Es. Personaggi principali, ruoli, profeti o sovrani..."
+                  className="mt-1.5 w-full rounded-md border border-[#D6CEBE] bg-[#FBF9F5] p-3 text-sm text-[#1C1917] focus:border-[#1E3A8A] focus:outline-none dark:border-[#2A313C] dark:bg-[#0D1117] dark:text-[#F3F0E8]"
+                />
+              </div>
+
+              <div>
+                <label
+                  htmlFor="ev-places-itineraries"
+                  className="block text-xs font-semibold uppercase tracking-wider text-[#57534E] dark:text-[#9CA3AF]"
+                >
+                  Luoghi / Itinerari (città, regioni, spostamenti)
+                </label>
+                <textarea
+                  id="ev-places-itineraries"
+                  rows={2}
+                  value={placesItineraries}
+                  onChange={(e) => setPlacesItineraries(e.target.value)}
+                  placeholder="Es. Città, regioni o tappe del viaggio..."
+                  className="mt-1.5 w-full rounded-md border border-[#D6CEBE] bg-[#FBF9F5] p-3 text-sm text-[#1C1917] focus:border-[#1E3A8A] focus:outline-none dark:border-[#2A313C] dark:bg-[#0D1117] dark:text-[#F3F0E8]"
+                />
+              </div>
+            </div>
+
             <div>
               <label
                 htmlFor="ev-parallel-info"
                 className="block text-xs font-semibold uppercase tracking-wider text-[#57534E] dark:text-[#9CA3AF]"
               >
-                Informazioni Parallele (Storia Secolare, Genealogie, Archeologia)
+                Informazioni Parallele / Sincronismi (potenze mondiali, contesti storici o eventi concomitanti)
               </label>
               <textarea
                 id="ev-parallel-info"
                 rows={3}
                 value={parallelInfo}
                 onChange={(e) => setParallelInfo(e.target.value)}
-                placeholder="Sincronismi secolari, note genealogiche o archeologiche..."
+                placeholder="Sincronismi secolari, potenze mondiali, contesti storici o eventi concomitanti..."
                 className="mt-1.5 w-full rounded-md border border-[#D6CEBE] bg-[#FBF9F5] p-3 text-sm text-[#1C1917] focus:border-[#1E3A8A] focus:outline-none dark:border-[#2A313C] dark:bg-[#0D1117] dark:text-[#F3F0E8]"
               />
             </div>
@@ -538,6 +599,23 @@ export function EventEditorModal({
                   className="mt-1.5 w-full rounded-md border border-[#D6CEBE] bg-[#FBF9F5] px-3.5 py-2 text-sm text-[#1C1917] focus:border-[#1E3A8A] focus:outline-none dark:border-[#2A313C] dark:bg-[#0D1117] dark:text-[#F3F0E8]"
                 />
               </div>
+            </div>
+
+            <div>
+              <label
+                htmlFor="ev-calculation-details"
+                className="block text-xs font-semibold uppercase tracking-wider text-[#57534E] dark:text-[#9CA3AF]"
+              >
+                Calcoli / Note di Approfondimento (passaggi e riferimenti)
+              </label>
+              <textarea
+                id="ev-calculation-details"
+                rows={2}
+                value={calculationDetails}
+                onChange={(e) => setCalculationDetails(e.target.value)}
+                placeholder="Passaggi di calcolo cronologico, riferimenti o approfondimenti personali..."
+                className="mt-1.5 w-full rounded-md border border-[#D6CEBE] bg-[#FBF9F5] p-3 text-sm text-[#1C1917] focus:border-[#1E3A8A] focus:outline-none dark:border-[#2A313C] dark:bg-[#0D1117] dark:text-[#F3F0E8]"
+              />
             </div>
 
             <div>

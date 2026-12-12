@@ -74,8 +74,21 @@ export function formatEventDate(
   return `${safeYear} ${eraSuffix}${approx}`;
 }
 
+function getChronologicalSortKey(ev: TimelineEvent): number {
+  if (ev.era === 'PRE_CREATION') {
+    return Number.NEGATIVE_INFINITY;
+  }
+  if (ev.era === 'FUTURE') {
+    return Number.POSITIVE_INFINITY;
+  }
+  if (ev.year == null || !Number.isFinite(ev.year) || ev.year <= 0) {
+    return Number.MAX_SAFE_INTEGER;
+  }
+  return toLinearYear(ev.era, ev.year);
+}
+
 /**
- * Sorts events strictly in chronological order (Pre-creation -> descending a.E.V. -> ascending E.V. -> Future)
+ * Sorts events strictly in chronological order (Pre-creation -> descending a.E.V. -> ascending E.V. -> undated -> Future)
  * and dynamically recalculates elapsed years from the preceding dated event
  * and from the Creation of Adam (4026 a.E.V.).
  */
@@ -83,13 +96,19 @@ export function sortAndComputeTimeline(
   events: TimelineEvent[]
 ): ComputedTimelineEvent[] {
   const sorted = [...events].sort((a, b) => {
-    const keyA = toLinearYear(a.era, a.year);
-    const keyB = toLinearYear(b.era, b.year);
+    const keyA = getChronologicalSortKey(a);
+    const keyB = getChronologicalSortKey(b);
     if (keyA !== keyB) {
       return keyA - keyB;
     }
-    const endA = a.endYear != null ? toLinearYear(a.era, a.endYear) : keyA;
-    const endB = b.endYear != null ? toLinearYear(b.era, b.endYear) : keyB;
+    const endA =
+      a.endYear != null && Number.isFinite(a.endYear) && a.endYear > 0
+        ? toLinearYear(a.era, a.endYear)
+        : keyA;
+    const endB =
+      b.endYear != null && Number.isFinite(b.endYear) && b.endYear > 0
+        ? toLinearYear(b.era, b.endYear)
+        : keyB;
     if (endA !== endB) {
       return endA - endB;
     }
@@ -98,7 +117,10 @@ export function sortAndComputeTimeline(
 
   const adamEvent = sorted.find((ev) => ev.id === 'adam-creation');
   const adamLinear =
-    adamEvent && (adamEvent.era === 'AEV' || adamEvent.era === 'EV')
+    adamEvent &&
+    (adamEvent.era === 'AEV' || adamEvent.era === 'EV') &&
+    adamEvent.year != null &&
+    Number.isFinite(adamEvent.year)
       ? toLinearYear(adamEvent.era, adamEvent.year)
       : ADAM_CREATION_LINEAR;
 
@@ -106,8 +128,16 @@ export function sortAndComputeTimeline(
   let lastDatedTitle: string | null = null;
 
   return sorted.map((ev) => {
-    const sortKey = toLinearYear(ev.era, ev.year);
-    const isFinitePoint = Number.isFinite(sortKey);
+    const isFinitePoint =
+      (ev.era === 'AEV' || ev.era === 'EV') &&
+      ev.year != null &&
+      Number.isFinite(ev.year) &&
+      ev.year > 0;
+    const sortKey = isFinitePoint
+      ? toLinearYear(ev.era, ev.year)
+      : ev.era === 'PRE_CREATION'
+      ? Number.NEGATIVE_INFINITY
+      : Number.POSITIVE_INFINITY;
 
     let yearsFromPrevious: number | null = null;
     let previousEventTitle: string | null = null;
@@ -178,6 +208,9 @@ export function filterTimelineEvents(
       ev.detailedDescription,
       ev.scriptureRefs ?? '',
       ev.parallelInfo,
+      ev.charactersRoles ?? '',
+      ev.placesItineraries ?? '',
+      ev.calculationDetails ?? '',
       ev.worldCivilization ?? '',
       ev.worldHistoryContext ?? '',
       ev.archaeologyEvidence ?? '',
@@ -440,7 +473,11 @@ export function validateImportedTimelineJson(raw: unknown): {
         ? Math.round(obj.year)
         : null;
 
-    if ((era === 'AEV' || era === 'EV') && year === null) {
+    const hasDisplayOverride =
+      typeof obj.displayDateOverride === 'string' &&
+      obj.displayDateOverride.trim().length > 0;
+
+    if ((era === 'AEV' || era === 'EV') && year === null && !hasDisplayOverride) {
       return {
         ok: false,
         error: `L'evento "${obj.title}" richiede un anno numerico positivo.`,
@@ -532,6 +569,16 @@ export function validateImportedTimelineJson(raw: unknown): {
         typeof obj.scriptureRefs === 'string' ? obj.scriptureRefs : undefined,
       parallelInfo:
         typeof obj.parallelInfo === 'string' ? obj.parallelInfo : '',
+      charactersRoles:
+        typeof obj.charactersRoles === 'string' ? obj.charactersRoles : undefined,
+      placesItineraries:
+        typeof obj.placesItineraries === 'string'
+          ? obj.placesItineraries
+          : undefined,
+      calculationDetails:
+        typeof obj.calculationDetails === 'string'
+          ? obj.calculationDetails
+          : undefined,
       worldCivilization:
         typeof obj.worldCivilization === 'string'
           ? obj.worldCivilization

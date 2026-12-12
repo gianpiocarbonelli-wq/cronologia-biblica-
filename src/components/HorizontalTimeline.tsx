@@ -18,7 +18,10 @@ import {
   ZoomIn,
   ZoomOut,
 } from 'lucide-react';
-import type { ComputedTimelineEvent } from '../types/timeline';
+import type {
+  ComputedTimelineEvent,
+  TimelineEditableDetailsPatch,
+} from '../types/timeline';
 import { formatItalianNumber } from '../utils/chronology';
 import {
   computeHorizontalChartLayout,
@@ -36,6 +39,10 @@ interface HorizontalTimelineProps {
   onEdit: (event: ComputedTimelineEvent) => void;
   onDelete: (event: ComputedTimelineEvent) => void;
   onUpdatePersonalNotes: (id: string, notes: string) => void;
+  onUpdateEventFields?: (
+    id: string,
+    patch: TimelineEditableDetailsPatch
+  ) => void;
   onSelectTagFilter: (tagLabel: string) => void;
   selectedTag: string | 'ALL';
 }
@@ -56,6 +63,7 @@ export function HorizontalTimeline({
   onEdit,
   onDelete,
   onUpdatePersonalNotes,
+  onUpdateEventFields,
   onSelectTagFilter,
   selectedTag,
 }: HorizontalTimelineProps) {
@@ -908,6 +916,7 @@ export function HorizontalTimeline({
             id={`accordion-body-${activeEvent.id}`}
             onEdit={onEdit}
             onUpdatePersonalNotes={onUpdatePersonalNotes}
+            onUpdateEventFields={onUpdateEventFields}
           />
         </section>
       )}

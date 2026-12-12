@@ -11,7 +11,10 @@ import {
   validateImportedTimelineJson,
 } from './chronology';
 import { generateChronologyQuiz } from './quizGenerator';
-import { INITIAL_TIMELINE_EVENTS } from '../data/initialEvents';
+import {
+  CORE_TIMELINE_EVENTS,
+  INITIAL_TIMELINE_EVENTS,
+} from '../data/initialEvents';
 import type { TimelineEvent } from '../types/timeline';
 
 test('toLinearYear handles transition from 1 a.E.V. to 1 E.V. without year zero', () => {
@@ -26,8 +29,8 @@ test('toLinearYear handles transition from 1 a.E.V. to 1 E.V. without year zero'
   assert.equal(toLinearYear('EV', 29) - toLinearYear('AEV', 455), 483);
 });
 
-test('initial 18 events sort chronologically and compute exact historical intervals', () => {
-  const computed = sortAndComputeTimeline(INITIAL_TIMELINE_EVENTS);
+test('original 18 core events remain unaltered and compute exact historical intervals', () => {
+  const computed = sortAndComputeTimeline(CORE_TIMELINE_EVENTS);
   assert.equal(computed.length, 18);
   assert.equal(computed[0].id, 'creative-days');
   assert.equal(computed[1].id, 'adam-creation');
@@ -119,7 +122,7 @@ test('inserting new events in AEV or EV auto-reorders and recalculates surroundi
   };
 
   const computed = sortAndComputeTimeline([
-    ...INITIAL_TIMELINE_EVENTS,
+    ...CORE_TIMELINE_EVENTS,
     customEv,
     customAev,
   ]);
@@ -146,7 +149,7 @@ test('inserting new events in AEV or EV auto-reorders and recalculates surroundi
 });
 
 test('search and filtering work across parallelInfo, worldHistory, notes, tags, and macroEpoch', () => {
-  const computed = sortAndComputeTimeline(INITIAL_TIMELINE_EVENTS);
+  const computed = sortAndComputeTimeline(CORE_TIMELINE_EVENTS);
 
   const byParallel = filterTimelineEvents(computed, {
     query: 'masoretico',
@@ -196,11 +199,11 @@ test('video extractors, JSON validation, and dynamic quiz generator work cleanly
   assert.equal(badJson.ok, false);
 
   const goodJson = validateImportedTimelineJson({
-    events: INITIAL_TIMELINE_EVENTS,
+    events: CORE_TIMELINE_EVENTS,
   });
   assert.equal(goodJson.ok, true);
 
-  const computed = sortAndComputeTimeline(INITIAL_TIMELINE_EVENTS);
+  const computed = sortAndComputeTimeline(CORE_TIMELINE_EVENTS);
   const quiz = generateChronologyQuiz(computed, {
     macroEpoch: 'Regni ed Esilio',
     maxQuestions: 6,
@@ -213,5 +216,94 @@ test('video extractors, JSON validation, and dynamic quiz generator work cleanly
     assert.equal(new Set(q.options).size, 4);
     assert.ok(q.correctIndex >= 0 && q.correctIndex < 4);
     assert.ok(q.explanation.length > 10);
+  }
+});
+
+test('expanded catalog preserves unique IDs, exact undated Gospel entries, and full Hebrew/Greek book metadata', () => {
+  const ids = INITIAL_TIMELINE_EVENTS.map((e) => e.id);
+  assert.equal(new Set(ids).size, INITIAL_TIMELINE_EVENTS.length);
+  assert.ok(INITIAL_TIMELINE_EVENTS.length >= 160);
+
+  const computed = sortAndComputeTimeline(INITIAL_TIMELINE_EVENTS);
+  assert.equal(computed[0].id, 'creative-days');
+  assert.equal(computed[computed.length - 1].id, 'revelation-final-events');
+
+  const ascension = computed.find((e) => e.id === 'cat-gospel-ascension-25-iyyar');
+  assert.ok(ascension);
+  assert.equal(ascension.displayDate, '25 iyyar');
+  assert.equal(ascension.yearsFromAdam, null);
+  assert.equal(ascension.yearsFromPrevious, null);
+
+  const appearances = computed.find((e) => e.id === 'cat-gospel-appearances');
+  assert.ok(appearances);
+  assert.equal(appearances.displayDate, 'Senza data esplicita');
+  assert.equal(appearances.yearsFromAdam, null);
+  assert.equal(appearances.yearsFromPrevious, null);
+
+  const modernRef = computed.find((e) => e.id === 'modern-chronological-reference');
+  assert.ok(modernRef);
+  assert.equal(modernRef.yearsFromAdam, 6014);
+
+  const fullValidation = validateImportedTimelineJson({
+    events: INITIAL_TIMELINE_EVENTS,
+  });
+  assert.equal(fullValidation.ok, true);
+
+  for (const query of ['Melchisedec', 'Susa, Elam', 'Filemone', '25 iyyar', 'Agur']) {
+    const matches = filterTimelineEvents(computed, {
+      query,
+      macroEpoch: 'ALL',
+      tagLabel: 'ALL',
+    });
+    assert.ok(matches.length >= 1, `Expected search match for "${query}"`);
+  }
+});
+
+test('structured optional detail fields are searchable and preserved across JSON export/import without breaking legacy data', () => {
+  const enrichedEvent: TimelineEvent = {
+    id: 'custom-enriched',
+    title: 'Evento personalizzato con dettagli',
+    era: 'AEV',
+    year: 1473,
+    macroEpoch: 'Patriarchi e Legge',
+    shortDescription: 'Sintesi evento',
+    detailedDescription: 'Dettagli completi',
+    parallelInfo: 'Sincronismo personale inserito',
+    charactersRoles: 'Giosuè, Caleb e i capi tribù',
+    placesItineraries: 'Pianure di Moab → Giordano → Ghilgal',
+    calculationDetails: '40 anni dall’Esodo del 1513 a.E.V.',
+    personalNotes: 'Nota di approfondimento',
+    color: 'forest',
+    tags: [],
+    media: [],
+  };
+
+  const validated = validateImportedTimelineJson({
+    events: [enrichedEvent, ...CORE_TIMELINE_EVENTS.slice(0, 2)],
+  });
+  assert.equal(validated.ok, true);
+  if (!validated.ok) return;
+
+  assert.equal(validated.events[0].charactersRoles, 'Giosuè, Caleb e i capi tribù');
+  assert.equal(
+    validated.events[0].placesItineraries,
+    'Pianure di Moab → Giordano → Ghilgal'
+  );
+  assert.equal(
+    validated.events[0].calculationDetails,
+    '40 anni dall’Esodo del 1513 a.E.V.'
+  );
+  // Legacy items without optional fields keep them undefined
+  assert.equal(validated.events[1].charactersRoles, undefined);
+
+  const computed = sortAndComputeTimeline(validated.events);
+  for (const query of ['capi tribù', 'Ghilgal', '1513 a.E.V.']) {
+    const hits = filterTimelineEvents(computed, {
+      query,
+      macroEpoch: 'ALL',
+      tagLabel: 'ALL',
+    });
+    assert.equal(hits.length, 1);
+    assert.equal(hits[0].id, 'custom-enriched');
   }
 });
