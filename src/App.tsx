@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ChevronLeft, ChevronRight, Plus, RotateCcw } from 'lucide-react';
+import { Plus, RotateCcw } from 'lucide-react';
 import { INITIAL_TIMELINE_EVENTS } from './data/initialEvents';
 import type {
   ActiveMode,
@@ -19,6 +19,7 @@ import { TopNav } from './components/TopNav';
 import { HeroOverview } from './components/HeroOverview';
 import { WorkspaceToolbar } from './components/WorkspaceToolbar';
 import { TimelineEventCard } from './components/TimelineEventCard';
+import { HorizontalTimeline } from './components/HorizontalTimeline';
 import { ParallelHistoryView } from './components/ParallelHistoryView';
 import { QuizReviewView } from './components/QuizReviewView';
 import { PrintDocumentView } from './components/PrintDocumentView';
@@ -30,6 +31,7 @@ import { OfflineIndicator } from './components/OfflineIndicator';
 const STORAGE_EVENTS_V1_KEY = 'cronologia_biblica_events_v1';
 const STORAGE_EVENTS_KEY = 'cronologia_biblica_events_v2';
 const STORAGE_PREFS_KEY = 'cronologia_biblica_prefs_v1';
+const STORAGE_HORIZONTAL_DEFAULT_KEY = 'cronologia_biblica_horizontal_default_v1';
 
 function loadInitialEvents(): TimelineEvent[] {
   try {
@@ -69,14 +71,25 @@ function loadInitialEvents(): TimelineEvent[] {
 function loadInitialPrefs(): AppPreferences {
   try {
     const raw = localStorage.getItem(STORAGE_PREFS_KEY);
-    if (!raw) return { theme: 'light', layout: 'vertical' };
+    const hasMigratedHorizontal = Boolean(
+      localStorage.getItem(STORAGE_HORIZONTAL_DEFAULT_KEY)
+    );
+    if (!hasMigratedHorizontal) {
+      localStorage.setItem(STORAGE_HORIZONTAL_DEFAULT_KEY, '1');
+    }
+
+    if (!raw) return { theme: 'light', layout: 'horizontal' };
     const parsed = JSON.parse(raw) as Partial<AppPreferences>;
     return {
       theme: parsed.theme === 'dark' ? 'dark' : 'light',
-      layout: parsed.layout === 'horizontal' ? 'horizontal' : 'vertical',
+      layout: !hasMigratedHorizontal
+        ? 'horizontal'
+        : parsed.layout === 'vertical'
+        ? 'vertical'
+        : 'horizontal',
     };
   } catch {
-    return { theme: 'light', layout: 'vertical' };
+    return { theme: 'light', layout: 'horizontal' };
   }
 }
 
@@ -91,6 +104,9 @@ export default function App() {
   >('ALL');
   const [selectedTag, setSelectedTag] = useState<string | 'ALL'>('ALL');
   const [expandedIds, setExpandedIds] = useState<Record<string, boolean>>({});
+  const [selectedHorizontalId, setSelectedHorizontalId] = useState<string | null>(
+    null
+  );
   const [saveStatusText, setSaveStatusText] = useState('Salvato automaticamente');
   const [importError, setImportError] = useState<string | null>(null);
 
@@ -102,7 +118,6 @@ export default function App() {
   );
   const [resetConfirmOpen, setResetConfirmOpen] = useState(false);
 
-  const horizontalTrackRef = useRef<HTMLDivElement | null>(null);
   const isFirstRender = useRef(true);
 
   // Sync dark mode class on <html>
@@ -192,7 +207,34 @@ export default function App() {
     [availableTags]
   );
 
+  const activeHorizontalId = useMemo(() => {
+    if (filteredEvents.length === 0) return null;
+    if (
+      selectedHorizontalId &&
+      filteredEvents.some((ev) => ev.id === selectedHorizontalId)
+    ) {
+      return selectedHorizontalId;
+    }
+    return filteredEvents[0].id;
+  }, [filteredEvents, selectedHorizontalId]);
+
+  const handleSelectHorizontalEvent = (id: string) => {
+    const prevId = activeHorizontalId;
+    setSelectedHorizontalId(id);
+    if (prevId && prevId !== id && expandedIds[prevId]) {
+      setExpandedIds((prev) => ({ ...prev, [id]: true }));
+    }
+  };
+
   const handleToggleExpand = (id: string) => {
+    if (prefs.layout === 'horizontal') {
+      if (activeHorizontalId && id !== activeHorizontalId) {
+        setSelectedHorizontalId(id);
+        setExpandedIds((prev) => ({ ...prev, [id]: true }));
+        return;
+      }
+      setSelectedHorizontalId(id);
+    }
     setExpandedIds((prev) => ({
       ...prev,
       [id]: !prev[id],
@@ -235,6 +277,7 @@ export default function App() {
       }
       return [...prev, saved];
     });
+    setSelectedHorizontalId(saved.id);
     setExpandedIds((prev) => ({ ...prev, [saved.id]: true }));
     setEditorOpen(false);
     setEditingEvent(null);
@@ -309,12 +352,6 @@ export default function App() {
     setSearchQuery('');
     setSelectedMacroEpoch('ALL');
     setSelectedTag('ALL');
-  };
-
-  const scrollHorizontal = (direction: 'left' | 'right') => {
-    if (!horizontalTrackRef.current) return;
-    const offset = direction === 'left' ? -420 : 420;
-    horizontalTrackRef.current.scrollBy({ left: offset, behavior: 'smooth' });
   };
 
   const hasActiveFilters =
@@ -394,29 +431,6 @@ export default function App() {
                       : ' in ordine cronologico continuo'}
                   </p>
                 </div>
-
-                {prefs.layout === 'horizontal' && filteredEvents.length > 0 && (
-                  <div className="print:hidden flex items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => scrollHorizontal('left')}
-                      aria-label="Scorri linea del tempo a sinistra"
-                      className="inline-flex items-center gap-1 rounded-md border border-[#E5DFD3] bg-[#FFFFFF] px-3 py-1.5 text-xs font-medium text-[#1C1917] hover:bg-[#F2EEE6] dark:border-[#2A313C] dark:bg-[#161B22] dark:text-[#F3F0E8] dark:hover:bg-[#212834] cursor-pointer"
-                    >
-                      <ChevronLeft className="h-4 w-4" aria-hidden="true" />
-                      <span>Precedenti</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => scrollHorizontal('right')}
-                      aria-label="Scorri linea del tempo a destra"
-                      className="inline-flex items-center gap-1 rounded-md border border-[#E5DFD3] bg-[#FFFFFF] px-3 py-1.5 text-xs font-medium text-[#1C1917] hover:bg-[#F2EEE6] dark:border-[#2A313C] dark:bg-[#161B22] dark:text-[#F3F0E8] dark:hover:bg-[#212834] cursor-pointer"
-                    >
-                      <span>Successivi</span>
-                      <ChevronRight className="h-4 w-4" aria-hidden="true" />
-                    </button>
-                  </div>
-                )}
               </div>
 
               {filteredEvents.length === 0 ? (
@@ -489,37 +503,20 @@ export default function App() {
                   ))}
                 </div>
               ) : (
-                <div
-                  ref={horizontalTrackRef}
-                  data-testid="timeline-horizontal-container"
-                  className="timeline-scroll relative flex items-stretch gap-6 overflow-x-auto px-2 pb-6 pt-2"
-                >
-                  {filteredEvents.map((ev, idx) => (
-                    <div key={ev.id} className="relative flex shrink-0">
-                      {idx < filteredEvents.length - 1 && (
-                        <div
-                          aria-hidden="true"
-                          className="absolute left-11 right-[-24px] top-[9px] h-px bg-[#D6CEBE] dark:bg-[#2A313C]"
-                        />
-                      )}
-                      <TimelineEventCard
-                        event={ev}
-                        index={idx}
-                        layout="horizontal"
-                        isExpanded={Boolean(expandedIds[ev.id])}
-                        onToggleExpand={handleToggleExpand}
-                        onEdit={handleOpenEditModal}
-                        onDelete={setDeleteTarget}
-                        onUpdatePersonalNotes={handleUpdatePersonalNotes}
-                        onSelectTagFilter={(label) =>
-                          setSelectedTag((curr) =>
-                            curr === label ? 'ALL' : label
-                          )
-                        }
-                      />
-                    </div>
-                  ))}
-                </div>
+                <HorizontalTimeline
+                  events={filteredEvents}
+                  selectedEventId={activeHorizontalId}
+                  onSelectEvent={handleSelectHorizontalEvent}
+                  expandedIds={expandedIds}
+                  onToggleExpand={handleToggleExpand}
+                  onEdit={handleOpenEditModal}
+                  onDelete={setDeleteTarget}
+                  onUpdatePersonalNotes={handleUpdatePersonalNotes}
+                  onSelectTagFilter={(label) =>
+                    setSelectedTag((curr) => (curr === label ? 'ALL' : label))
+                  }
+                  selectedTag={selectedTag}
+                />
               )}
             </section>
 
