@@ -6,7 +6,7 @@ import {defineConfig} from 'vite';
 import {VitePWA} from 'vite-plugin-pwa';
 
 export default defineConfig(() => {
-  return {
+  return {base: '/cronologia-biblica-/',
     plugins: [
       react(),
       tailwindcss(),
@@ -14,7 +14,7 @@ export default defineConfig(() => {
         registerType: 'autoUpdate',
         includeAssets: ['apple-touch-icon.png', 'icon.svg'],
         manifest: {
-          id: '/',
+          id: '/cronologia-biblica-/',
           name: 'Cronologia Biblica Completa e Multimediale',
           short_name: 'CronoBibbia',
           description:
@@ -22,8 +22,8 @@ export default defineConfig(() => {
           theme_color: '#1E3A8A',
           background_color: '#FBF9F5',
           display: 'standalone',
-          start_url: '/',
-          scope: '/',
+          start_url: '/cronologia-biblica-/',
+          scope: '/cronologia-biblica-/',
           icons: [
             {
               src: '/pwa-192x192.png',
