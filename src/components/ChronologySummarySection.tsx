@@ -42,7 +42,7 @@ export function ChronologySummarySection() {
               Verifica Matematica senza Anno Zero
             </p>
             <h2 className="mt-2 font-serif text-2xl sm:text-3xl font-semibold text-[#1C1917] dark:text-[#F3F0E8]">
-              Dal 4026 a.E.V. al 1989 E.V.: 6.014 anni continui
+              Dal 4026 a.E.V. al 2026 E.V.: 6.051 anni continui
             </h2>
             <p className="mt-3 max-w-prose text-sm leading-relaxed text-[#44403C] dark:text-[#CBD5E1]">
               Nel passaggio dall’era a.E.V. all’era volgare (E.V.), il
@@ -97,13 +97,13 @@ export function ChronologySummarySection() {
                   </tr>
                   <tr>
                     <td className="py-2.5 pr-4 font-medium text-[#1C1917] dark:text-[#F3F0E8]">
-                      Computo totale (4.025 + 1.989 anni)
+                      Creazione di Adamo → 2026 E.V. (4.025 + 2.026 anni)
                     </td>
                     <td className="py-2.5 pr-4 font-mono tabular-nums text-[#57534E] dark:text-[#9CA3AF]">
-                      4026 a.E.V. → 1989 E.V.
+                      4026 a.E.V. → 2026 E.V.
                     </td>
                     <td className="py-2.5 font-mono font-semibold tabular-nums text-right text-[#14532D] dark:text-[#86EFAC]">
-                      6.014 anni
+                      6.051 anni
                     </td>
                   </tr>
                 </tbody>

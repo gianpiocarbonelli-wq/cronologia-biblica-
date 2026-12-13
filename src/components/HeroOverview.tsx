@@ -41,7 +41,7 @@ export function HeroOverview({ totalEvents, filteredCount }: HeroOverviewProps) 
                 Arco storico
               </dt>
               <dd className="font-mono text-sm sm:text-base font-semibold tabular-nums text-[#1E3A8A] dark:text-[#93C5FD]">
-                6.014 anni
+                6.051 anni
               </dd>
             </div>
             <div className="border-l border-[#D6CEBE] pl-3.5 sm:pl-5 dark:border-[#2A313C]">

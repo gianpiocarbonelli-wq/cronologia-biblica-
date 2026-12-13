@@ -56,7 +56,7 @@ export function PrintDocumentView({ events }: PrintDocumentViewProps) {
                 onChange={(e) => setIncludeMathTable(e.target.checked)}
                 className="h-3.5 w-3.5 rounded"
               />
-              <span>Includi Tabella 6.014 Anni</span>
+              <span>Includi Tabella 6.051 Anni</span>
             </label>
           </div>
         </div>
@@ -164,7 +164,7 @@ export function PrintDocumentView({ events }: PrintDocumentViewProps) {
         {includeMathTable && (
           <div className="print-avoid-break mt-10 border-t-2 border-[#1C1917] pt-6 dark:border-[#374151] print:border-black">
             <h2 className="font-serif text-xl sm:text-2xl font-semibold">
-              Riepilogo Aritmetico (4026 a.E.V. → 1989 E.V. = 6.014 Anni)
+              Riepilogo Aritmetico (4026 a.E.V. → 2026 E.V. = 6.051 Anni)
             </h2>
             <div className="mt-4 overflow-x-auto">
               <table className="w-full border-collapse text-left text-xs">
@@ -197,9 +197,9 @@ export function PrintDocumentView({ events }: PrintDocumentViewProps) {
                   <td className="py-2 font-mono font-semibold text-right">483 anni</td>
                 </tr>
                 <tr>
-                  <td className="py-2 pr-4 font-semibold">Computo totale senza anno zero</td>
-                  <td className="py-2 pr-4 font-mono">4026 a.E.V. → 1989 E.V.</td>
-                  <td className="py-2 font-mono font-bold text-right">6.014 anni</td>
+                  <td className="py-2 pr-4 font-semibold">Computo totale senza anno zero (4.025 + 2.026 anni)</td>
+                  <td className="py-2 pr-4 font-mono">4026 a.E.V. → 2026 E.V.</td>
+                  <td className="py-2 font-mono font-bold text-right">6.051 anni</td>
                 </tr>
               </tbody>
               </table>
