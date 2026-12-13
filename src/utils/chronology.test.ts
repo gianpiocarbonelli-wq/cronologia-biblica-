@@ -249,7 +249,17 @@ test('expanded catalog preserves unique IDs, exact undated Gospel entries, and f
   });
   assert.equal(fullValidation.ok, true);
 
-  for (const query of ['Melchisedec', 'Susa, Elam', 'Filemone', '25 iyyar', 'Agur']) {
+  for (const query of [
+    'Melchisedec',
+    'Susa, Elam',
+    'Filemone',
+    '25 iyyar',
+    'Agur',
+    'Plinio il Giovane',
+    '1985',
+    'Warwick',
+    'Muro di Berlino',
+  ]) {
     const matches = filterTimelineEvents(computed, {
       query,
       macroEpoch: 'ALL',
@@ -257,6 +267,26 @@ test('expanded catalog preserves unique IDs, exact undated Gospel entries, and f
     });
     assert.ok(matches.length >= 1, `Expected search match for "${query}"`);
   }
+
+  const aurora1895 = computed.find((e) => e.id === 'cat-ev-1895-dawn-circles-elders');
+  assert.ok(aurora1895);
+  assert.equal(aurora1895.displayDate, '1895 (nel file 1985) E.V.');
+  assert.equal(aurora1895.year, 1895);
+
+  const johnDeath = computed.find((e) => e.id === 'cat-ev-100-ca-john-death');
+  assert.ok(johnDeath);
+  assert.equal(johnDeath.title, 'Giovanni, ultimo degli apostoli, muore');
+
+  const agrippaDeath = computed.find(
+    (e) => e.id === 'cat-ev-100-ca-herod-agrippa-ii-death'
+  );
+  assert.ok(agrippaDeath);
+  assert.equal(agrippaDeath.displayDate, 'ca. 100 E.V.');
+
+  const berlin1989 = computed.find(
+    (e) => e.id === 'cat-ev-1989-berlin-wall-poland-conventions'
+  );
+  assert.ok(berlin1989);
 });
 
 test('structured optional detail fields are searchable and preserved across JSON export/import without breaking legacy data', () => {

@@ -5,6 +5,7 @@ import type {
   TagItem,
   TimelineEvent,
 } from '../types/timeline';
+import { ERA_VOLGARE_CATALOG_EVENTS } from './eraVolgareCatalogEvents';
 
 type CatalogInput = {
   id: string;
@@ -2574,4 +2575,5 @@ export const HISTORICAL_CATALOG_EVENTS: TimelineEvent[] = [
     color: 'slate',
     tags: [TAG_DEFS.NT],
   }),
+  ...ERA_VOLGARE_CATALOG_EVENTS,
 ];
