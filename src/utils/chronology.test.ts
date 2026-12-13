@@ -338,17 +338,38 @@ test('structured optional detail fields are searchable and preserved across JSON
   }
 });
 
-test('handles NaN safely and sorts ca., hyphen, slash, and 1895 (nel file 1985) E.V. formats monotonically up to 2020 E.V.', () => {
+import {
+  applyDoctrinalClarificationsNonDestructively,
+  DOCTRINAL_CLARIFICATION_SPECS,
+} from '../data/doctrinalClarifications1870_2026';
+
+test('handles NaN safely and sorts ca., hyphen, slash, d., and 1895 (nel file 1985) E.V. formats monotonically up to 2026 E.V.', () => {
   assert.equal(Number.isNaN(toLinearYear('EV', Number.NaN)), false);
 
   const computed = sortAndComputeTimeline(INITIAL_TIMELINE_EVENTS);
   const datedEv = computed.filter((e) => e.era === 'EV' && Number.isFinite(e.sortKey));
   assert.equal(datedEv[0].year, 29);
-  assert.equal(datedEv[datedEv.length - 1].year, 2020);
+  assert.equal(datedEv[datedEv.length - 1].year, 2026);
+  assert.equal(
+    datedEv[datedEv.length - 1].id,
+    'cat-ev-2026-doctrinal-clarifications'
+  );
+  assert.equal(computed[computed.length - 1].id, 'revelation-final-events');
+
   for (let i = 1; i < datedEv.length; i++) {
     assert.ok(Number.isFinite(datedEv[i].sortKey));
     assert.ok(datedEv[i].sortKey >= datedEv[i - 1].sortKey);
   }
+
+  // d. 1919 E.V. must sort strictly after 1919 E.V.
+  const idx1919 = computed.findIndex(
+    (e) => e.id === 'cat-ev-1919-release-cedar-point-golden-age'
+  );
+  const idxAfter1919 = computed.findIndex(
+    (e) => e.id === 'cat-ev-1919-after-christian-work'
+  );
+  assert.ok(idx1919 !== -1 && idxAfter1919 !== -1);
+  assert.ok(idxAfter1919 > idx1919);
 
   // Fallback sorting when year is null but displayDateOverride has E.V. format
   const overrideOnlyEvents: TimelineEvent[] = [
@@ -435,4 +456,89 @@ test('handles NaN safely and sorts ca., hyphen, slash, and 1895 (nel file 1985) 
     ['ov-100', 'ov-1497', 'ov-1818', 'ov-1895', 'ov-25-iyyar']
   );
   assert.equal(sortedOverrides[4].yearsFromAdam, null);
+});
+
+test('1870-2026 doctrinal clarifications merge non-destructively, preserve user fields, and are strictly idempotent', () => {
+  assert.equal(INITIAL_TIMELINE_EVENTS.length, 415);
+
+  const missingKeys = [
+    '1907',
+    'd. 1919',
+    '1929',
+    '1930',
+    '1962',
+    '1979',
+    '1983',
+    '1988',
+    '1996',
+    '1998',
+    '2021',
+    '2022',
+    '2023',
+    '2024',
+    '2025',
+    '2026',
+  ];
+  for (const key of missingKeys) {
+    const spec = DOCTRINAL_CLARIFICATION_SPECS.find((s) => s.key === key);
+    assert.ok(spec, `Missing spec for ${key}`);
+    const ev = INITIAL_TIMELINE_EVENTS.find((e) => e.id === spec.newEventId);
+    assert.ok(ev, `Expected inserted event for ${key}`);
+    assert.equal(ev.macroEpoch, 'Era Messianica e Moderna');
+  }
+
+  // Verify existing events keep original titles/dates while gaining clarifications
+  const ev1870Range = INITIAL_TIMELINE_EVENTS.find(
+    (e) => e.id === 'cat-ev-1870-1875-soul-ransom-return'
+  );
+  assert.ok(ev1870Range);
+  assert.equal(ev1870Range.displayDateOverride, '1870-75 E.V.');
+  assert.ok(ev1870Range.detailedDescription.includes('kr 28'));
+
+  const ev1895 = INITIAL_TIMELINE_EVENTS.find(
+    (e) => e.id === 'cat-ev-1895-dawn-circles-elders'
+  );
+  assert.ok(ev1895);
+  assert.equal(ev1895.displayDateOverride, '1895 (nel file 1985) E.V.');
+  assert.ok(ev1895.detailedDescription.includes('kr 118-119, 123, 129'));
+
+  const ev2026 = INITIAL_TIMELINE_EVENTS.find(
+    (e) => e.id === 'cat-ev-2026-doctrinal-clarifications'
+  );
+  assert.ok(ev2026);
+  assert.ok(ev2026.detailedDescription.includes('w26.02 30-31; w26.12 27'));
+  assert.ok(ev2026.detailedDescription.includes('w26.06 31'));
+  assert.ok(ev2026.detailedDescription.includes('w26.09 3-4'));
+
+  // Simulate user's customized existing localStorage event for 1881 (custom title, notes, color, tag, media)
+  const customUser1881: TimelineEvent = {
+    id: 'cat-ev-1881-zions-watch-tower-society',
+    title: 'Titolo personalizzato 1881',
+    era: 'EV',
+    year: 1881,
+    macroEpoch: 'Era Messianica e Moderna',
+    shortDescription: 'Sintesi personale',
+    detailedDescription: 'Descrizione personale iniziale',
+    parallelInfo: '',
+    personalNotes: 'Nota personale intoccabile',
+    color: 'terracotta',
+    tags: [{ id: 'custom-tag', label: 'Studio Personale', color: '#78350F' }],
+    media: [{ id: 'm-1', type: 'link', url: 'https://example.com', title: 'Link salvato' }],
+  };
+
+  const mergedCustom = applyDoctrinalClarificationsNonDestructively([customUser1881]);
+  const updated1881 = mergedCustom.find((e) => e.id === customUser1881.id);
+  assert.ok(updated1881);
+  assert.equal(updated1881.title, 'Titolo personalizzato 1881');
+  assert.equal(updated1881.shortDescription, 'Sintesi personale');
+  assert.equal(updated1881.personalNotes, 'Nota personale intoccabile');
+  assert.equal(updated1881.color, 'terracotta');
+  assert.deepEqual(updated1881.tags, customUser1881.tags);
+  assert.deepEqual(updated1881.media, customUser1881.media);
+  assert.ok(updated1881.detailedDescription.startsWith('Descrizione personale iniziale'));
+  assert.ok(updated1881.detailedDescription.includes('• anima: jv 127; w87 15/9 29'));
+
+  // Idempotence: applying twice produces zero duplicates and identical output
+  const secondPass = applyDoctrinalClarificationsNonDestructively(mergedCustom);
+  assert.deepEqual(secondPass, mergedCustom);
 });

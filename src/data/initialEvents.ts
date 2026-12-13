@@ -1,5 +1,6 @@
 import type { TimelineEvent } from '../types/timeline';
 import { HISTORICAL_CATALOG_EVENTS } from './historicalCatalogEvents';
+import { applyDoctrinalClarificationsNonDestructively } from './doctrinalClarifications1870_2026';
 
 export const CORE_TIMELINE_EVENTS: TimelineEvent[] = [
   {
@@ -522,7 +523,10 @@ export const CORE_TIMELINE_EVENTS: TimelineEvent[] = [
   },
 ];
 
-export const INITIAL_TIMELINE_EVENTS: TimelineEvent[] = [
+export const BASE_TIMELINE_EVENTS: TimelineEvent[] = [
   ...CORE_TIMELINE_EVENTS,
   ...HISTORICAL_CATALOG_EVENTS,
 ];
+
+export const INITIAL_TIMELINE_EVENTS: TimelineEvent[] =
+  applyDoctrinalClarificationsNonDestructively(BASE_TIMELINE_EVENTS);

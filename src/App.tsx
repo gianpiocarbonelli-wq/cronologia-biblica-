@@ -1,6 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Pencil, Plus, RotateCcw, Trash2 } from 'lucide-react';
-import { INITIAL_TIMELINE_EVENTS } from './data/initialEvents';
+import {
+  BASE_TIMELINE_EVENTS,
+  INITIAL_TIMELINE_EVENTS,
+} from './data/initialEvents';
+import { applyDoctrinalClarificationsNonDestructively } from './data/doctrinalClarifications1870_2026';
 import type {
   ActiveMode,
   AppPreferences,
@@ -38,10 +42,12 @@ const STORAGE_EVENTS_KEY = 'cronologia_biblica_events_v2';
 const STORAGE_PREFS_KEY = 'cronologia_biblica_prefs_v1';
 const STORAGE_HORIZONTAL_DEFAULT_KEY = 'cronologia_biblica_horizontal_default_v1';
 const STORAGE_CATALOG_EV_2020_MERGED_KEY = 'cronologia_biblica_catalog_ev_2020_merged';
+const STORAGE_CATALOG_DOCTRINAL_2026_MERGED_KEY =
+  'cronologia_biblica_doctrinal_2026_merged';
 
-function mergeMissingCatalogEvents(existing: TimelineEvent[]): TimelineEvent[] {
+function mergeMissingBaseCatalogEvents(existing: TimelineEvent[]): TimelineEvent[] {
   const existingIds = new Set(existing.map((ev) => ev.id));
-  const missing = INITIAL_TIMELINE_EVENTS.filter((ev) => !existingIds.has(ev.id));
+  const missing = BASE_TIMELINE_EVENTS.filter((ev) => !existingIds.has(ev.id));
   if (missing.length === 0) return existing;
   return [...existing, ...missing];
 }
@@ -53,9 +59,16 @@ function loadInitialEvents(): TimelineEvent[] {
       const parsed = JSON.parse(rawV2);
       const validation = validateImportedTimelineJson(parsed);
       if (validation.ok) {
-        if (!localStorage.getItem(STORAGE_CATALOG_EV_2020_MERGED_KEY)) {
-          const merged = mergeMissingCatalogEvents(validation.events);
+        if (!localStorage.getItem(STORAGE_CATALOG_DOCTRINAL_2026_MERGED_KEY)) {
+          const withBaseCatalog = localStorage.getItem(
+            STORAGE_CATALOG_EV_2020_MERGED_KEY
+          )
+            ? validation.events
+            : mergeMissingBaseCatalogEvents(validation.events);
+          const merged =
+            applyDoctrinalClarificationsNonDestructively(withBaseCatalog);
           localStorage.setItem(STORAGE_CATALOG_EV_2020_MERGED_KEY, '1');
+          localStorage.setItem(STORAGE_CATALOG_DOCTRINAL_2026_MERGED_KEY, '1');
           return merged;
         }
         return validation.events;
@@ -79,11 +92,13 @@ function loadInitialEvents(): TimelineEvent[] {
           personalNotes: notesById.get(ev.id) ?? ev.personalNotes,
         }));
         localStorage.setItem(STORAGE_CATALOG_EV_2020_MERGED_KEY, '1');
+        localStorage.setItem(STORAGE_CATALOG_DOCTRINAL_2026_MERGED_KEY, '1');
         return [...upgradedDefaults, ...customFromV1];
       }
     }
 
     localStorage.setItem(STORAGE_CATALOG_EV_2020_MERGED_KEY, '1');
+    localStorage.setItem(STORAGE_CATALOG_DOCTRINAL_2026_MERGED_KEY, '1');
     return INITIAL_TIMELINE_EVENTS;
   } catch {
     return INITIAL_TIMELINE_EVENTS;

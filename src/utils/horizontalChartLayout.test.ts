@@ -100,6 +100,13 @@ test('computeHorizontalChartLayout packs full expanded catalog without header or
   assert.equal(ev2020.isDated, true);
   assert.ok(ev2020.cardLeft + ev2020.cardWidth < layout.futureZoneX);
 
+  const ev2026 = allItems.find(
+    (i) => i.event.id === 'cat-ev-2026-doctrinal-clarifications'
+  );
+  assert.ok(ev2026);
+  assert.equal(ev2026.isDated, true);
+  assert.ok(ev2026.cardLeft + ev2026.cardWidth < layout.futureZoneX);
+
   for (let b = 1; b < layout.bands.length; b++) {
     assert.ok(layout.bands[b].startX > layout.bands[b - 1].endX);
   }

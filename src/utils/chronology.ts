@@ -126,6 +126,13 @@ function getChronologicalSortKey(ev: TimelineEvent): number {
   return toLinearYear(ev.era, effectiveYear);
 }
 
+function getDatePrefixRank(displayDateOverride?: string): number {
+  const trimmed = (displayDateOverride ?? '').trim();
+  if (/^a\.\s*/i.test(trimmed)) return -1;
+  if (/^d\.\s*/i.test(trimmed)) return 1;
+  return 0;
+}
+
 /**
  * Sorts events strictly in chronological order (Pre-creation -> descending a.E.V. -> ascending E.V. -> undated -> Future)
  * and dynamically recalculates elapsed years from the preceding dated event
@@ -150,6 +157,11 @@ export function sortAndComputeTimeline(
         : keyB;
     if (endA !== endB) {
       return endA - endB;
+    }
+    const prefixRankA = getDatePrefixRank(a.displayDateOverride);
+    const prefixRankB = getDatePrefixRank(b.displayDateOverride);
+    if (prefixRankA !== prefixRankB) {
+      return prefixRankA - prefixRankB;
     }
     return a.title.localeCompare(b.title, 'it');
   });
