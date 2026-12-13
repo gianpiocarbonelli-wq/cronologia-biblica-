@@ -337,3 +337,102 @@ test('structured optional detail fields are searchable and preserved across JSON
     assert.equal(hits[0].id, 'custom-enriched');
   }
 });
+
+test('handles NaN safely and sorts ca., hyphen, slash, and 1895 (nel file 1985) E.V. formats monotonically up to 2020 E.V.', () => {
+  assert.equal(Number.isNaN(toLinearYear('EV', Number.NaN)), false);
+
+  const computed = sortAndComputeTimeline(INITIAL_TIMELINE_EVENTS);
+  const datedEv = computed.filter((e) => e.era === 'EV' && Number.isFinite(e.sortKey));
+  assert.equal(datedEv[0].year, 29);
+  assert.equal(datedEv[datedEv.length - 1].year, 2020);
+  for (let i = 1; i < datedEv.length; i++) {
+    assert.ok(Number.isFinite(datedEv[i].sortKey));
+    assert.ok(datedEv[i].sortKey >= datedEv[i - 1].sortKey);
+  }
+
+  // Fallback sorting when year is null but displayDateOverride has E.V. format
+  const overrideOnlyEvents: TimelineEvent[] = [
+    {
+      id: 'ov-1895',
+      title: 'Circoli 1895',
+      era: 'EV',
+      year: null,
+      displayDateOverride: '1895 (nel file 1985) E.V.',
+      macroEpoch: 'Era Messianica e Moderna',
+      shortDescription: '1895',
+      detailedDescription: '',
+      parallelInfo: '',
+      personalNotes: '',
+      color: 'forest',
+      tags: [],
+      media: [],
+    },
+    {
+      id: 'ov-1497',
+      title: 'Vasco 1497-1499',
+      era: 'EV',
+      year: null,
+      displayDateOverride: '1497-1499 E.V.',
+      macroEpoch: 'Era Messianica e Moderna',
+      shortDescription: '1497-1499',
+      detailedDescription: '',
+      parallelInfo: '',
+      personalNotes: '',
+      color: 'slate',
+      tags: [],
+      media: [],
+    },
+    {
+      id: 'ov-1818',
+      title: 'Morrison 1818/1819',
+      era: 'EV',
+      year: null,
+      displayDateOverride: '1818/1819 E.V.',
+      macroEpoch: 'Era Messianica e Moderna',
+      shortDescription: '1818/1819',
+      detailedDescription: '',
+      parallelInfo: '',
+      personalNotes: '',
+      color: 'bronze',
+      tags: [],
+      media: [],
+    },
+    {
+      id: 'ov-100',
+      title: 'ca. 100 E.V.',
+      era: 'EV',
+      year: null,
+      displayDateOverride: 'ca. 100 E.V.',
+      macroEpoch: 'Era Messianica e Moderna',
+      shortDescription: 'ca. 100',
+      detailedDescription: '',
+      parallelInfo: '',
+      personalNotes: '',
+      color: 'slate',
+      tags: [],
+      media: [],
+    },
+    {
+      id: 'ov-25-iyyar',
+      title: '25 iyyar senza anno',
+      era: 'EV',
+      year: null,
+      displayDateOverride: '25 iyyar',
+      macroEpoch: 'Era Messianica e Moderna',
+      shortDescription: '25 iyyar',
+      detailedDescription: '',
+      parallelInfo: '',
+      personalNotes: '',
+      color: 'gold',
+      tags: [],
+      media: [],
+    },
+  ];
+
+  const sortedOverrides = sortAndComputeTimeline(overrideOnlyEvents);
+  assert.deepEqual(
+    sortedOverrides.map((e) => e.id),
+    ['ov-100', 'ov-1497', 'ov-1818', 'ov-1895', 'ov-25-iyyar']
+  );
+  assert.equal(sortedOverrides[4].yearsFromAdam, null);
+});

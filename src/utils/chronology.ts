@@ -38,11 +38,39 @@ export function toLinearYear(era: EraType, year: number | null): number {
   if (era === 'FUTURE') {
     return Number.POSITIVE_INFINITY;
   }
-  const safeYear = Math.max(1, Math.round(year ?? 1));
+  const safeYear =
+    year != null && Number.isFinite(year) ? Math.max(1, Math.round(year)) : 1;
   if (era === 'AEV') {
     return -safeYear + 1;
   }
   return safeYear;
+}
+
+/**
+ * Extracts a numeric starting year from an explicit a.E.V. / E.V. display string
+ * (e.g. "ca. 100 E.V.", "1497-1499 E.V.", "1818/1819 E.V.", "1895 (nel file 1985) E.V.")
+ * while keeping non-era strings like "25 iyyar" strictly undated (null).
+ */
+export function parseYearFromDisplayDate(
+  era: EraType,
+  displayDateOverride?: string
+): number | null {
+  if ((era !== 'AEV' && era !== 'EV') || !displayDateOverride) {
+    return null;
+  }
+  const trimmed = displayDateOverride.trim();
+  if (!/(?:a\.)?E\.V\./i.test(trimmed)) {
+    return null;
+  }
+  const match = trimmed.match(/(?:ca\.|a\.|d\.)?\s*(\d{1,5})/i);
+  if (!match) {
+    return null;
+  }
+  const parsed = Number(match[1]);
+  if (!Number.isFinite(parsed) || parsed <= 0) {
+    return null;
+  }
+  return Math.round(parsed);
 }
 
 /**
@@ -74,6 +102,16 @@ export function formatEventDate(
   return `${safeYear} ${eraSuffix}${approx}`;
 }
 
+function getEffectiveNumericYear(ev: TimelineEvent): number | null {
+  if (ev.era === 'PRE_CREATION' || ev.era === 'FUTURE') {
+    return null;
+  }
+  if (ev.year != null && Number.isFinite(ev.year) && ev.year > 0) {
+    return Math.round(ev.year);
+  }
+  return parseYearFromDisplayDate(ev.era, ev.displayDateOverride);
+}
+
 function getChronologicalSortKey(ev: TimelineEvent): number {
   if (ev.era === 'PRE_CREATION') {
     return Number.NEGATIVE_INFINITY;
@@ -81,10 +119,11 @@ function getChronologicalSortKey(ev: TimelineEvent): number {
   if (ev.era === 'FUTURE') {
     return Number.POSITIVE_INFINITY;
   }
-  if (ev.year == null || !Number.isFinite(ev.year) || ev.year <= 0) {
+  const effectiveYear = getEffectiveNumericYear(ev);
+  if (effectiveYear == null) {
     return Number.MAX_SAFE_INTEGER;
   }
-  return toLinearYear(ev.era, ev.year);
+  return toLinearYear(ev.era, effectiveYear);
 }
 
 /**
@@ -128,13 +167,14 @@ export function sortAndComputeTimeline(
   let lastDatedTitle: string | null = null;
 
   return sorted.map((ev) => {
+    const effectiveYear = getEffectiveNumericYear(ev);
     const isFinitePoint =
       (ev.era === 'AEV' || ev.era === 'EV') &&
-      ev.year != null &&
-      Number.isFinite(ev.year) &&
-      ev.year > 0;
+      effectiveYear != null &&
+      Number.isFinite(effectiveYear) &&
+      effectiveYear > 0;
     const sortKey = isFinitePoint
-      ? toLinearYear(ev.era, ev.year)
+      ? toLinearYear(ev.era, effectiveYear)
       : ev.era === 'PRE_CREATION'
       ? Number.NEGATIVE_INFINITY
       : Number.POSITIVE_INFINITY;

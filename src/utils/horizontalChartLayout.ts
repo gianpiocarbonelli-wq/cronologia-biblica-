@@ -1,5 +1,5 @@
 import type { ComputedTimelineEvent, EraType, MacroEpoch } from '../types/timeline';
-import { toLinearYear } from './chronology';
+import { parseYearFromDisplayDate, toLinearYear } from './chronology';
 
 export type ChartZoomLevel = 'compact' | 'standard' | 'wide';
 
@@ -83,13 +83,18 @@ function parseDisplayOverrideRange(
   }
   const match = displayDateOverride
     .trim()
-    .match(/^(\d+)\s*[–-]\s*(\d+)\s*(a\.E\.V\.|E\.V\.)?/i);
+    .match(/^(?:ca\.|a\.|d\.)?\s*(\d+)\s*[–\-/]\s*(\d+)\s*(a\.E\.V\.|E\.V\.)?/i);
   if (!match) return null;
 
   const first = Number(match[1]);
-  const second = Number(match[2]);
+  let second = Number(match[2]);
   if (!Number.isFinite(first) || !Number.isFinite(second) || first <= 0 || second <= 0) {
     return null;
+  }
+  // Handle shorthand ranges such as "1870-75 E.V." -> 1875
+  if (era === 'EV' && first >= 1000 && second < 100) {
+    const centuryPrefix = Math.floor(first / 100) * 100;
+    second = centuryPrefix + second;
   }
   const lin1 = toLinearYear(era, first);
   const lin2 = toLinearYear(era, second);
@@ -128,11 +133,12 @@ export function extractEventSpan(event: ComputedTimelineEvent): {
       anchorLinear: null,
     };
   }
-  if (
-    event.year == null ||
-    !Number.isFinite(event.year) ||
-    event.year <= 0
-  ) {
+  const effectiveYear =
+    event.year != null && Number.isFinite(event.year) && event.year > 0
+      ? event.year
+      : parseYearFromDisplayDate(event.era, event.displayDateOverride);
+
+  if (effectiveYear == null || !Number.isFinite(effectiveYear) || effectiveYear <= 0) {
     return {
       isDated: false,
       isRange: false,
@@ -143,7 +149,7 @@ export function extractEventSpan(event: ComputedTimelineEvent): {
     };
   }
 
-  const primaryLinear = toLinearYear(event.era, event.year);
+  const primaryLinear = toLinearYear(event.era, effectiveYear);
 
   if (
     event.endYear != null &&
@@ -267,7 +273,7 @@ export function computeHorizontalChartLayout(
 
   const futureZoneX =
     uniqueAnchors.length > 0
-      ? lastDatedX + Math.round(cfg.pointCardWidth * 0.72) + 40
+      ? lastDatedX + cfg.pointCardWidth + 32
       : datedStartX;
 
   // Build axis ticks from anchors with minimum visual label spacing

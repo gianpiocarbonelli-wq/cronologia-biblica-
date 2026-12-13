@@ -51,6 +51,8 @@ function matchesCivFilter(
     c.includes('origini') ||
     c.includes('profetic') ||
     c.includes('contemporanea') ||
+    c.includes('moderna') ||
+    c.includes('post-antica') ||
     c.includes('bronzo') ||
     c.includes('fenicia')
   );

@@ -37,7 +37,7 @@ const STORAGE_EVENTS_V1_KEY = 'cronologia_biblica_events_v1';
 const STORAGE_EVENTS_KEY = 'cronologia_biblica_events_v2';
 const STORAGE_PREFS_KEY = 'cronologia_biblica_prefs_v1';
 const STORAGE_HORIZONTAL_DEFAULT_KEY = 'cronologia_biblica_horizontal_default_v1';
-const STORAGE_CATALOG_V4_MERGED_KEY = 'cronologia_biblica_catalog_v4_merged';
+const STORAGE_CATALOG_EV_2020_MERGED_KEY = 'cronologia_biblica_catalog_ev_2020_merged';
 
 function mergeMissingCatalogEvents(existing: TimelineEvent[]): TimelineEvent[] {
   const existingIds = new Set(existing.map((ev) => ev.id));
@@ -53,9 +53,10 @@ function loadInitialEvents(): TimelineEvent[] {
       const parsed = JSON.parse(rawV2);
       const validation = validateImportedTimelineJson(parsed);
       if (validation.ok) {
-        if (!localStorage.getItem(STORAGE_CATALOG_V4_MERGED_KEY)) {
-          localStorage.setItem(STORAGE_CATALOG_V4_MERGED_KEY, '1');
-          return mergeMissingCatalogEvents(validation.events);
+        if (!localStorage.getItem(STORAGE_CATALOG_EV_2020_MERGED_KEY)) {
+          const merged = mergeMissingCatalogEvents(validation.events);
+          localStorage.setItem(STORAGE_CATALOG_EV_2020_MERGED_KEY, '1');
+          return merged;
         }
         return validation.events;
       }
@@ -77,12 +78,12 @@ function loadInitialEvents(): TimelineEvent[] {
           ...ev,
           personalNotes: notesById.get(ev.id) ?? ev.personalNotes,
         }));
-        localStorage.setItem(STORAGE_CATALOG_V4_MERGED_KEY, '1');
+        localStorage.setItem(STORAGE_CATALOG_EV_2020_MERGED_KEY, '1');
         return [...upgradedDefaults, ...customFromV1];
       }
     }
 
-    localStorage.setItem(STORAGE_CATALOG_V4_MERGED_KEY, '1');
+    localStorage.setItem(STORAGE_CATALOG_EV_2020_MERGED_KEY, '1');
     return INITIAL_TIMELINE_EVENTS;
   } catch {
     return INITIAL_TIMELINE_EVENTS;

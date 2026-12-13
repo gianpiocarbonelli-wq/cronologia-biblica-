@@ -85,6 +85,21 @@ test('computeHorizontalChartLayout packs full expanded catalog without header or
   assert.equal(ascension.dateKind, 'undated');
   assert.equal(ascension.isDated, false);
 
+  const ev1870Range = allItems.find(
+    (i) => i.event.id === 'cat-ev-1870-1875-soul-ransom-return'
+  );
+  assert.ok(ev1870Range);
+  assert.equal(ev1870Range.isRange, true);
+  assert.equal(ev1870Range.startLinear, 1870);
+  assert.equal(ev1870Range.endLinear, 1875);
+
+  const ev2020 = allItems.find(
+    (i) => i.event.id === 'cat-ev-2020-king-north-south-locusts-new-covenant'
+  );
+  assert.ok(ev2020);
+  assert.equal(ev2020.isDated, true);
+  assert.ok(ev2020.cardLeft + ev2020.cardWidth < layout.futureZoneX);
+
   for (let b = 1; b < layout.bands.length; b++) {
     assert.ok(layout.bands[b].startX > layout.bands[b - 1].endX);
   }
