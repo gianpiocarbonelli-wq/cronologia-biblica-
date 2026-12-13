@@ -192,7 +192,7 @@ export function TimelineEventDetails({
 
           {event.tags.length > 0 && (
             <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-[#E5DFD3] pt-3 dark:border-[#2A313C]">
-              {event.tags.map((tag) => {
+              {event.tags.map((tag, idx) => {
                 const active = selectedTag === tag.label;
                 return onSelectTagFilter ? (
                   <button
@@ -200,14 +200,17 @@ export function TimelineEventDetails({
                     type="button"
                     onClick={() => onSelectTagFilter(tag.label)}
                     title={`Filtra per etichetta "${tag.label}"`}
-                    className={`inline-flex min-h-[30px] items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer ${
+                    style={{ animationDelay: `${Math.min(idx * 24, 140)}ms` }}
+                    className={`animate-tag-pop inline-flex min-h-[30px] items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium transition-all duration-200 hover:scale-[1.04] active:scale-[0.97] cursor-pointer ${
                       active
-                        ? 'border-[#1E3A8A] bg-[#1E3A8A]/10 text-[#1E3A8A] dark:border-[#FBBF24] dark:bg-[#FBBF24]/15 dark:text-[#FBBF24]'
+                        ? 'border-[#1E3A8A] bg-[#1E3A8A]/10 text-[#1E3A8A] shadow-md ring-2 ring-[#1E3A8A]/20 dark:border-[#FBBF24] dark:bg-[#FBBF24]/15 dark:text-[#FBBF24] dark:ring-[#FBBF24]/25'
                         : 'border-[#E5DFD3] bg-[#FFFFFF] text-[#44403C] hover:border-[#9CA3AF] dark:border-[#2A313C] dark:bg-[#0D1117] dark:text-[#CBD5E1]'
                     }`}
                   >
                     <span
-                      className="h-2 w-2 shrink-0 rounded-[2px]"
+                      className={`h-2 w-2 shrink-0 rounded-full ${
+                        active ? 'animate-pulse ring-2 ring-current/30' : ''
+                      }`}
                       style={{ backgroundColor: tag.color }}
                       aria-hidden="true"
                     />
@@ -216,10 +219,10 @@ export function TimelineEventDetails({
                 ) : (
                   <span
                     key={tag.id}
-                    className="inline-flex items-center gap-1.5 rounded-md border border-[#E5DFD3] bg-[#FFFFFF] px-2.5 py-1 text-xs font-medium text-[#44403C] dark:border-[#2A313C] dark:bg-[#0D1117] dark:text-[#CBD5E1]"
+                    className="inline-flex items-center gap-1.5 rounded-full border border-[#E5DFD3] bg-[#FFFFFF] px-2.5 py-1 text-xs font-medium text-[#44403C] dark:border-[#2A313C] dark:bg-[#0D1117] dark:text-[#CBD5E1]"
                   >
                     <span
-                      className="h-2 w-2 shrink-0 rounded-[2px]"
+                      className="h-2 w-2 shrink-0 rounded-full"
                       style={{ backgroundColor: tag.color }}
                       aria-hidden="true"
                     />

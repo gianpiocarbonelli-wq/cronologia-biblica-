@@ -1,9 +1,14 @@
+import { useEffect, useRef, useState } from 'react';
 import {
   Clock,
   Columns2,
+  Download,
   GraduationCap,
+  MoreVertical,
   Plus,
   Printer,
+  RotateCcw,
+  Upload,
 } from 'lucide-react';
 import type { ActiveMode } from '../types/timeline';
 import { PWAInstallButton } from './PWAInstallButton';
@@ -12,6 +17,10 @@ interface TopNavProps {
   activeMode: ActiveMode;
   onChangeMode: (mode: ActiveMode) => void;
   onAddEvent: () => void;
+  saveStatusText: string;
+  onExportJson: () => void;
+  onImportJsonFile: (file: File) => void;
+  onRequestReset: () => void;
 }
 
 const NAV_MODES: {
@@ -35,24 +44,184 @@ export function TopNav({
   activeMode,
   onChangeMode,
   onAddEvent,
+  saveStatusText,
+  onExportJson,
+  onImportJsonFile,
+  onRequestReset,
 }: TopNavProps) {
-  return (
-    <header className="print:hidden sticky top-0 z-30 border-b border-[#E5DFD3] bg-[#FBF9F5]/95 dark:border-[#2A313C] dark:bg-[#0D1117]/95 backdrop-blur-sm">
-      <div className="mx-auto flex max-w-[1280px] items-center justify-between gap-2 sm:gap-4 px-3 py-2.5 sm:px-6 sm:py-3 lg:px-8">
-        <button
-          type="button"
-          onClick={() => onChangeMode('timeline')}
-          className="min-w-0 truncate sm:shrink-0 text-left font-serif text-lg sm:text-xl font-bold tracking-tight text-[#1C1917] dark:text-[#F3F0E8] cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#1E3A8A] dark:focus-visible:outline-[#EAB308]"
-        >
-          Cronologia Biblica
-        </button>
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuContainerRef = useRef<HTMLDivElement | null>(null);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
 
-        {/* Tablet (compact labels) & Desktop (full labels) 4-Mode Navigation */}
-        <nav
-          aria-label="Modalità di navigazione"
-          className="hidden md:flex items-center gap-1 rounded-md border border-[#E5DFD3] bg-[#F2EEE6]/70 p-1 dark:border-[#2A313C] dark:bg-[#161B22]"
-        >
-          {NAV_MODES.map(({ id, label, shortLabel, Icon }) => {
+  useEffect(() => {
+    if (!menuOpen) return;
+
+    const handlePointerDown = (e: MouseEvent) => {
+      if (
+        menuContainerRef.current &&
+        !menuContainerRef.current.contains(e.target as Node)
+      ) {
+        setMenuOpen(false);
+      }
+    };
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setMenuOpen(false);
+      }
+    };
+
+    window.addEventListener('mousedown', handlePointerDown);
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      window.removeEventListener('mousedown', handlePointerDown);
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [menuOpen]);
+
+  const isSaving = saveStatusText.toLowerCase().includes('salvataggio');
+  const hasSaveError = saveStatusText.toLowerCase().includes('errore');
+  const compactStatusLabel = hasSaveError
+    ? 'Errore'
+    : isSaving
+    ? 'Salvataggio'
+    : 'Salvato';
+
+  return (
+    <header className="print:hidden sticky top-0 z-30 border-b border-[#E5DFD3] bg-[#FBF9F5]/95 dark:border-[#2A313C] dark:bg-[#0D1117]/95 backdrop-blur-md">
+      {/* Level 1: Compact Brand + Autosave Micro-Indicator + Primary "+ Aggiungi" + "⋮" Menu */}
+      <div className="mx-auto flex max-w-[1280px] items-center justify-between gap-2 px-3 py-2 sm:px-6 lg:px-8">
+        <div className="flex min-w-0 items-center gap-2.5">
+          <button
+            type="button"
+            onClick={() => onChangeMode('timeline')}
+            className="min-w-0 truncate text-left font-serif text-lg sm:text-xl font-bold tracking-tight text-[#1C1917] dark:text-[#F3F0E8] cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#1E3A8A] dark:focus-visible:outline-[#EAB308]"
+          >
+            Cronologia Biblica
+          </button>
+
+          <span
+            role="status"
+            aria-live="polite"
+            data-testid="autosave-status"
+            title={saveStatusText}
+            className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2 py-0.5 text-[11px] font-medium transition-colors ${
+              hasSaveError
+                ? 'border-[#9A3412]/30 bg-[#9A3412]/10 text-[#9A3412] dark:border-[#EA580C]/40 dark:bg-[#EA580C]/15 dark:text-[#FDBA74]'
+                : isSaving
+                ? 'border-[#B45309]/30 bg-[#B45309]/10 text-[#92400E] dark:border-[#F59E0B]/40 dark:bg-[#F59E0B]/15 dark:text-[#FCD34D]'
+                : 'border-[#14532D]/20 bg-[#14532D]/8 text-[#14532D] dark:border-[#22C55E]/25 dark:bg-[#22C55E]/12 dark:text-[#86EFAC]'
+            }`}
+          >
+            <span
+              aria-hidden="true"
+              className={`h-1.5 w-1.5 rounded-full ${
+                hasSaveError
+                  ? 'bg-[#DC2626]'
+                  : isSaving
+                  ? 'bg-[#D97706] animate-pulse'
+                  : 'bg-[#16A34A] dark:bg-[#22C55E]'
+              }`}
+            />
+            <span>{compactStatusLabel}</span>
+          </span>
+        </div>
+
+        <div className="flex items-center gap-1.5 shrink-0">
+          <PWAInstallButton />
+
+          <button
+            type="button"
+            onClick={onAddEvent}
+            aria-label="Aggiungi Evento"
+            className="inline-flex min-h-[36px] items-center gap-1 rounded-md bg-[#1E3A8A] px-2.5 sm:px-3 py-1.5 text-xs font-semibold text-white shadow-xs hover:bg-[#172E6E] active:scale-[0.97] dark:bg-[#D97706] dark:text-[#0D1117] dark:hover:bg-[#F59E0B] transition-all duration-150 whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1E3A8A] dark:focus-visible:outline-[#FBBF24]"
+          >
+            <Plus className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            <span>Aggiungi</span>
+          </button>
+
+          {/* Compact "⋮" Archive Dropdown (Export, Import, Reset) */}
+          <div ref={menuContainerRef} className="relative">
+            <button
+              type="button"
+              onClick={() => setMenuOpen((prev) => !prev)}
+              aria-expanded={menuOpen}
+              aria-haspopup="menu"
+              aria-label="Menu archivio JSON e ripristino"
+              className="inline-flex min-h-[36px] min-w-[36px] items-center justify-center rounded-md border border-[#E5DFD3] bg-[#FFFFFF] text-[#44403C] hover:bg-[#F2EEE6] active:scale-[0.97] dark:border-[#2A313C] dark:bg-[#161B22] dark:text-[#CBD5E1] dark:hover:bg-[#212834] transition-all duration-150 cursor-pointer"
+            >
+              <MoreVertical className="h-4 w-4" aria-hidden="true" />
+            </button>
+
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="application/json,.json"
+              className="hidden"
+              aria-label="Seleziona file JSON da importare"
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                if (file) {
+                  onImportJsonFile(file);
+                  e.target.value = '';
+                }
+                setMenuOpen(false);
+              }}
+            />
+
+            {menuOpen && (
+              <div
+                role="menu"
+                aria-label="Azioni archivio"
+                className="animate-fade-slide-up absolute right-0 top-full z-50 mt-1.5 w-48 overflow-hidden rounded-lg border border-[#E5DFD3] bg-[#FFFFFF] p-1 shadow-lg dark:border-[#2A313C] dark:bg-[#161B22]"
+              >
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    onExportJson();
+                    setMenuOpen(false);
+                  }}
+                  className="flex w-full min-h-[38px] items-center gap-2 rounded-md px-3 py-2 text-left text-xs font-medium text-[#1C1917] hover:bg-[#F2EEE6] dark:text-[#F3F0E8] dark:hover:bg-[#212834] transition-colors cursor-pointer"
+                >
+                  <Download className="h-3.5 w-3.5 shrink-0 text-[#1E3A8A] dark:text-[#93C5FD]" aria-hidden="true" />
+                  <span>Esporta JSON</span>
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => fileInputRef.current?.click()}
+                  className="flex w-full min-h-[38px] items-center gap-2 rounded-md px-3 py-2 text-left text-xs font-medium text-[#1C1917] hover:bg-[#F2EEE6] dark:text-[#F3F0E8] dark:hover:bg-[#212834] transition-colors cursor-pointer"
+                >
+                  <Upload className="h-3.5 w-3.5 shrink-0 text-[#14532D] dark:text-[#86EFAC]" aria-hidden="true" />
+                  <span>Importa JSON</span>
+                </button>
+                <div className="my-1 border-t border-[#EBE6DF] dark:border-[#2A313C]" />
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setMenuOpen(false);
+                    onRequestReset();
+                  }}
+                  className="flex w-full min-h-[38px] items-center gap-2 rounded-md px-3 py-2 text-left text-xs font-medium text-[#9A3412] hover:bg-[#9A3412]/10 dark:text-[#FDBA74] dark:hover:bg-[#EA580C]/15 transition-colors cursor-pointer"
+                >
+                  <RotateCcw className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  <span>Ripristina predefiniti</span>
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {/* Level 2: Clean, Slim Navigation Tab Bar */}
+      <nav
+        aria-label="Modalità di navigazione"
+        className="border-t border-[#EBE6DF] bg-[#F7F4EE]/90 dark:border-[#212834] dark:bg-[#11161F]/90"
+      >
+        <div className="timeline-scroll mx-auto flex max-w-[1280px] items-center justify-between sm:justify-start gap-1 sm:gap-2 overflow-x-auto px-2 sm:px-6 lg:px-8">
+          {NAV_MODES.map(({ id, shortLabel, Icon }) => {
             const active = activeMode === id;
             return (
               <button
@@ -60,57 +229,24 @@ export function TopNav({
                 type="button"
                 onClick={() => onChangeMode(id)}
                 aria-current={active ? 'page' : undefined}
-                className={`inline-flex min-h-[34px] items-center gap-1.5 rounded px-2.5 lg:px-3 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                className={`relative inline-flex min-h-[36px] flex-1 sm:flex-none items-center justify-center gap-1.5 px-2.5 sm:px-3.5 py-1.5 text-xs font-semibold transition-all duration-150 whitespace-nowrap shrink-0 cursor-pointer ${
                   active
-                    ? 'bg-[#FFFFFF] text-[#1E3A8A] shadow-xs dark:bg-[#212834] dark:text-[#FCD34D]'
+                    ? 'text-[#1E3A8A] dark:text-[#FCD34D]'
                     : 'text-[#57534E] hover:text-[#1C1917] dark:text-[#9CA3AF] dark:hover:text-[#F3F0E8]'
                 }`}
               >
                 <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                <span className="lg:hidden">{shortLabel}</span>
-                <span className="hidden lg:inline">{label}</span>
+                <span>{shortLabel}</span>
+                {active && (
+                  <span
+                    aria-hidden="true"
+                    className="absolute inset-x-1.5 bottom-0 h-0.5 rounded-full bg-[#1E3A8A] dark:bg-[#FCD34D]"
+                  />
+                )}
               </button>
             );
           })}
-        </nav>
-
-        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-          <PWAInstallButton />
-          <button
-            type="button"
-            onClick={onAddEvent}
-            className="inline-flex min-h-[38px] items-center gap-1.5 rounded-md bg-[#1E3A8A] px-3 py-2 text-xs sm:px-3.5 sm:text-sm font-semibold text-white hover:bg-[#172E6E] dark:bg-[#D97706] dark:text-[#0D1117] dark:hover:bg-[#F59E0B] transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1E3A8A] dark:focus-visible:outline-[#FBBF24]"
-          >
-            <Plus className="h-4 w-4 shrink-0" aria-hidden="true" />
-            <span>Aggiungi Evento</span>
-          </button>
         </div>
-      </div>
-
-      {/* Mobile 4-Mode Tab Bar */}
-      <nav
-        aria-label="Modalità di navigazione mobile"
-        className="timeline-scroll flex md:hidden items-center justify-between gap-1 overflow-x-auto border-t border-[#EBE6DF] bg-[#F7F4EE] px-2 py-1.5 dark:border-[#212834] dark:bg-[#11161F]"
-      >
-        {NAV_MODES.map(({ id, shortLabel, Icon }) => {
-          const active = activeMode === id;
-          return (
-            <button
-              key={id}
-              type="button"
-              onClick={() => onChangeMode(id)}
-              aria-current={active ? 'page' : undefined}
-              className={`inline-flex min-h-[38px] flex-1 items-center justify-center gap-1 rounded px-2 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer ${
-                active
-                  ? 'bg-[#FFFFFF] text-[#1E3A8A] shadow-xs dark:bg-[#212834] dark:text-[#FCD34D]'
-                  : 'text-[#57534E] dark:text-[#9CA3AF]'
-              }`}
-            >
-              <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-              <span>{shortLabel}</span>
-            </button>
-          );
-        })}
       </nav>
     </header>
   );

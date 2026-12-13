@@ -435,6 +435,10 @@ export default function App() {
         activeMode={activeMode}
         onChangeMode={setActiveMode}
         onAddEvent={handleOpenCreateModal}
+        saveStatusText={saveStatusText}
+        onExportJson={handleExportJson}
+        onImportJsonFile={handleImportJsonFile}
+        onRequestReset={() => setResetConfirmOpen(true)}
       />
 
       <main className="min-w-0 flex-1">
@@ -468,10 +472,6 @@ export default function App() {
                   theme: p.theme === 'light' ? 'dark' : 'light',
                 }))
               }
-              saveStatusText={saveStatusText}
-              onExportJson={handleExportJson}
-              onImportJsonFile={handleImportJsonFile}
-              onRequestReset={() => setResetConfirmOpen(true)}
               onExpandAll={handleExpandAll}
               onCollapseAll={handleCollapseAll}
               importError={importError}
@@ -484,14 +484,14 @@ export default function App() {
           <div id="timeline">
             <section
               aria-label="Linea del tempo cronologica"
-              className="mx-auto max-w-[1280px] px-4 py-7 sm:px-6 lg:px-8"
+              className="mx-auto max-w-[1280px] px-3 py-3 sm:px-6 sm:py-4 lg:px-8"
             >
-              <div className="mb-5 flex flex-wrap items-center justify-between gap-4">
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
                 <div>
-                  <h2 className="font-serif text-2xl sm:text-3xl font-semibold text-[#1C1917] dark:text-[#F3F0E8]">
+                  <h2 className="font-serif text-xl sm:text-2xl font-semibold text-[#1C1917] dark:text-[#F3F0E8]">
                     Sequenza Cronologica
                   </h2>
-                  <p className="mt-1 text-xs sm:text-sm text-[#57534E] dark:text-[#9CA3AF]">
+                  <p className="mt-0.5 text-xs text-[#57534E] dark:text-[#9CA3AF]">
                     {filteredEvents.length}{' '}
                     {filteredEvents.length === 1
                       ? 'evento visualizzato'
@@ -552,7 +552,7 @@ export default function App() {
                   >
                     <div
                       aria-hidden="true"
-                      className="print:hidden absolute bottom-6 left-[9px] top-6 w-px bg-[#D6CEBE] dark:bg-[#2A313C]"
+                      className="print:hidden absolute bottom-6 left-[9px] top-6 w-1 rounded-full bg-gradient-to-b from-[#1E3A8A] via-[#B45309] to-[#14532D] opacity-80 dark:from-[#3B82F6] dark:via-[#F59E0B] dark:to-[#22C55E]"
                     />
                     {filteredEvents.map((ev, idx) => (
                       <TimelineEventCard
@@ -574,6 +574,7 @@ export default function App() {
                             curr === label ? 'ALL' : label
                           )
                         }
+                        selectedTag={selectedTag}
                       />
                     ))}
                   </div>

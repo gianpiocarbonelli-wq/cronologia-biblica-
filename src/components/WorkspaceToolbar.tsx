@@ -1,14 +1,13 @@
-import { useRef } from 'react';
+import { useState } from 'react';
 import {
-  Check,
+  ChevronDown,
   Columns3,
-  Download,
   ListTree,
   Moon,
   RotateCcw,
   Search,
+  SlidersHorizontal,
   Sun,
-  Upload,
   X,
 } from 'lucide-react';
 import type { MacroEpoch, TagItem, ViewLayout } from '../types/timeline';
@@ -30,10 +29,6 @@ interface WorkspaceToolbarProps {
   onLayoutChange: (layout: ViewLayout) => void;
   theme: 'light' | 'dark';
   onToggleTheme: () => void;
-  saveStatusText: string;
-  onExportJson: () => void;
-  onImportJsonFile: (file: File) => void;
-  onRequestReset: () => void;
   onExpandAll: () => void;
   onCollapseAll: () => void;
   importError: string | null;
@@ -52,31 +47,35 @@ export function WorkspaceToolbar({
   onLayoutChange,
   theme,
   onToggleTheme,
-  saveStatusText,
-  onExportJson,
-  onImportJsonFile,
-  onRequestReset,
   onExpandAll,
   onCollapseAll,
   importError,
   onClearImportError,
 }: WorkspaceToolbarProps) {
-  const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const [filtersOpen, setFiltersOpen] = useState(false);
+
+  const hasEpochFilter = selectedMacroEpoch !== 'ALL';
+  const hasTagFilter = selectedTag !== 'ALL';
+  const activeFilterCount = (hasEpochFilter ? 1 : 0) + (hasTagFilter ? 1 : 0);
+
+  const epochSummary =
+    selectedMacroEpoch === 'ALL' ? 'Tutte' : selectedMacroEpoch;
+  const tagSummary = selectedTag === 'ALL' ? 'Tutte' : selectedTag;
 
   return (
     <section
-      aria-label="Strumenti di ricerca, filtri e archivio"
+      aria-label="Strumenti di ricerca e filtri"
       className="border-b border-[#E5DFD3] bg-[#FFFFFF] dark:border-[#2A313C] dark:bg-[#161B22]"
     >
-      <div className="mx-auto max-w-[1280px] space-y-3.5 px-4 py-4 sm:px-6 lg:px-8">
-        {/* Row 1: Search + View & Theme + Autosave */}
-        <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-          <div className="relative min-w-0 flex-1 max-w-xl">
+      <div className="mx-auto max-w-[1280px] space-y-2 px-3 py-2.5 sm:px-6 lg:px-8">
+        {/* Single Row: Search + Vertical/Horizontal + Theme Icon + Collapsible Filter Drawer Toggle */}
+        <div className="flex flex-wrap sm:flex-nowrap items-center gap-2">
+          <div className="relative min-w-[180px] flex-1">
             <label htmlFor="timeline-search" className="sr-only">
               Cerca in tutta la cronologia
             </label>
             <Search
-              className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#57534E] dark:text-[#9CA3AF]"
+              className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#57534E] dark:text-[#9CA3AF]"
               aria-hidden="true"
             />
             <input
@@ -84,22 +83,22 @@ export function WorkspaceToolbar({
               type="search"
               value={searchQuery}
               onChange={(e) => onSearchChange(e.target.value)}
-              placeholder="Cerca per titolo, data, scritture, testo masoretico, note o tag..."
-              className="w-full min-h-[40px] rounded-md border border-[#D6CEBE] bg-[#FBF9F5] py-2 pl-10 pr-10 text-sm text-[#1C1917] placeholder:text-[#78716C] focus:border-[#1E3A8A] focus:outline-none focus:ring-2 focus:ring-[#1E3A8A]/20 dark:border-[#2A313C] dark:bg-[#0D1117] dark:text-[#F3F0E8] dark:placeholder:text-[#6B7280] dark:focus:border-[#D97706] dark:focus:ring-[#D97706]/25"
+              placeholder="Cerca titolo, data, scritture..."
+              className="w-full min-h-[38px] rounded-md border border-[#D6CEBE] bg-[#FBF9F5] py-1.5 pl-9 pr-8 text-xs sm:text-sm text-[#1C1917] placeholder:text-[#78716C] focus:border-[#1E3A8A] focus:outline-none focus:ring-2 focus:ring-[#1E3A8A]/20 dark:border-[#2A313C] dark:bg-[#0D1117] dark:text-[#F3F0E8] dark:placeholder:text-[#6B7280] dark:focus:border-[#D97706] dark:focus:ring-[#D97706]/25"
             />
             {searchQuery && (
               <button
                 type="button"
                 onClick={() => onSearchChange('')}
                 aria-label="Cancella ricerca"
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded p-1 text-[#57534E] hover:bg-[#EBE6DF] dark:text-[#9CA3AF] dark:hover:bg-[#212834] cursor-pointer"
+                className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-1 text-[#57534E] hover:bg-[#EBE6DF] dark:text-[#9CA3AF] dark:hover:bg-[#212834] cursor-pointer"
               >
-                <X className="h-4 w-4" aria-hidden="true" />
+                <X className="h-3.5 w-3.5" aria-hidden="true" />
               </button>
             )}
           </div>
 
-          <div className="flex min-w-0 flex-wrap items-center gap-2.5">
+          <div className="flex w-full sm:w-auto items-center justify-between sm:justify-end gap-1.5 shrink-0">
             {/* Segmented Layout Switcher */}
             <div
               role="group"
@@ -110,7 +109,7 @@ export function WorkspaceToolbar({
                 type="button"
                 onClick={() => onLayoutChange('vertical')}
                 aria-pressed={layout === 'vertical'}
-                className={`inline-flex min-h-[34px] items-center gap-1.5 rounded px-2.5 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                className={`inline-flex min-h-[34px] items-center gap-1 rounded px-2 sm:px-2.5 py-1 text-xs font-medium transition-all duration-150 whitespace-nowrap shrink-0 cursor-pointer ${
                   layout === 'vertical'
                     ? 'bg-[#FFFFFF] text-[#1C1917] shadow-xs dark:bg-[#212834] dark:text-[#F3F0E8]'
                     : 'text-[#57534E] hover:text-[#1C1917] dark:text-[#9CA3AF] dark:hover:text-[#F3F0E8]'
@@ -123,7 +122,7 @@ export function WorkspaceToolbar({
                 type="button"
                 onClick={() => onLayoutChange('horizontal')}
                 aria-pressed={layout === 'horizontal'}
-                className={`inline-flex min-h-[34px] items-center gap-1.5 rounded px-2.5 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                className={`inline-flex min-h-[34px] items-center gap-1 rounded px-2 sm:px-2.5 py-1 text-xs font-medium transition-all duration-150 whitespace-nowrap shrink-0 cursor-pointer ${
                   layout === 'horizontal'
                     ? 'bg-[#FFFFFF] text-[#1C1917] shadow-xs dark:bg-[#212834] dark:text-[#F3F0E8]'
                     : 'text-[#57534E] hover:text-[#1C1917] dark:text-[#9CA3AF] dark:hover:text-[#F3F0E8]'
@@ -134,190 +133,202 @@ export function WorkspaceToolbar({
               </button>
             </div>
 
-            {/* Theme Switch */}
-            <button
-              type="button"
-              onClick={onToggleTheme}
-              aria-label={
-                theme === 'light'
-                  ? 'Attiva modalità scura'
-                  : 'Attiva modalità chiara'
-              }
-              className="inline-flex min-h-[36px] items-center gap-1.5 rounded-md border border-[#E5DFD3] bg-[#FBF9F5] px-3 py-1.5 text-xs font-medium text-[#1C1917] hover:bg-[#F2EEE6] dark:border-[#2A313C] dark:bg-[#0D1117] dark:text-[#F3F0E8] dark:hover:bg-[#212834] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-            >
-              {theme === 'light' ? (
-                <>
-                  <Moon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                  <span>Tema Scuro</span>
-                </>
-              ) : (
-                <>
-                  <Sun className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                  <span>Tema Chiaro</span>
-                </>
-              )}
-            </button>
+            <div className="flex items-center gap-1.5">
+              {/* Theme Icon Toggle */}
+              <button
+                type="button"
+                onClick={onToggleTheme}
+                aria-label={
+                  theme === 'light'
+                    ? 'Attiva modalità scura'
+                    : 'Attiva modalità chiara'
+                }
+                title={
+                  theme === 'light'
+                    ? 'Attiva tema scuro'
+                    : 'Attiva tema chiaro'
+                }
+                className="inline-flex min-h-[38px] min-w-[38px] items-center justify-center rounded-md border border-[#E5DFD3] bg-[#FBF9F5] text-[#1C1917] hover:bg-[#F2EEE6] active:scale-[0.97] dark:border-[#2A313C] dark:bg-[#0D1117] dark:text-[#F3F0E8] dark:hover:bg-[#212834] transition-all duration-150 cursor-pointer"
+              >
+                {theme === 'light' ? (
+                  <Moon className="h-4 w-4 shrink-0" aria-hidden="true" />
+                ) : (
+                  <Sun className="h-4 w-4 shrink-0 text-[#FBBF24]" aria-hidden="true" />
+                )}
+              </button>
 
-            {/* Real Autosave Indicator */}
-            <div
-              className="inline-flex items-center gap-1.5 text-xs font-medium text-[#14532D] dark:text-[#86EFAC] whitespace-nowrap shrink-0"
-              role="status"
-              aria-live="polite"
-              data-testid="autosave-status"
-            >
-              <Check className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-              <span>{saveStatusText}</span>
+              {/* Collapsible Filter Drawer Toggle */}
+              <button
+                type="button"
+                onClick={() => setFiltersOpen((prev) => !prev)}
+                aria-expanded={filtersOpen}
+                aria-controls="collapsible-filters-drawer"
+                className={`inline-flex min-h-[38px] items-center gap-1.5 rounded-md border px-2.5 sm:px-3 py-1.5 text-xs font-semibold transition-all duration-200 whitespace-nowrap shrink-0 cursor-pointer ${
+                  filtersOpen || activeFilterCount > 0
+                    ? 'border-[#1E3A8A]/45 bg-[#1E3A8A]/8 text-[#1E3A8A] shadow-xs dark:border-[#D97706]/50 dark:bg-[#D97706]/12 dark:text-[#FCD34D]'
+                    : 'border-[#E5DFD3] bg-[#FBF9F5] text-[#1C1917] hover:bg-[#F2EEE6] dark:border-[#2A313C] dark:bg-[#0D1117] dark:text-[#F3F0E8] dark:hover:bg-[#212834]'
+                }`}
+              >
+                <SlidersHorizontal className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                <span>Filtri &amp; Epoche</span>
+                <span className="hidden lg:inline max-w-[210px] truncate rounded-full bg-[#FFFFFF]/90 px-2 py-0.5 text-[11px] font-medium text-[#57534E] border border-[#E5DFD3] dark:bg-[#161B22] dark:text-[#CBD5E1] dark:border-[#2A313C]">
+                  Epoca: {epochSummary} · Etichetta: {tagSummary}
+                </span>
+                {activeFilterCount > 0 && (
+                  <span className="lg:hidden inline-flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[#1E3A8A] px-1 font-mono text-[10px] font-bold text-white dark:bg-[#D97706] dark:text-[#0D1117]">
+                    {activeFilterCount}
+                  </span>
+                )}
+                <ChevronDown
+                  className={`h-3.5 w-3.5 shrink-0 transition-transform duration-200 ${
+                    filtersOpen ? 'rotate-180' : ''
+                  }`}
+                  aria-hidden="true"
+                />
+              </button>
             </div>
           </div>
         </div>
 
-        {/* Row 2: Macro-Epoch Filter Tabs + Utility Actions */}
-        <div className="flex flex-col gap-2.5 border-t border-[#EBE6DF] pt-3 dark:border-[#2A313C] xl:flex-row xl:items-center xl:justify-between">
-          <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-            <span className="mr-1 text-xs font-semibold uppercase tracking-wider text-[#57534E] dark:text-[#9CA3AF] whitespace-nowrap">
-              Epoca:
+        {/* Compact Active Summary Bar on Mobile/Tablet when drawer is closed */}
+        {!filtersOpen && (
+          <div className="flex lg:hidden items-center justify-between gap-2 text-[11px] text-[#57534E] dark:text-[#9CA3AF]">
+            <span className="truncate">
+              Epoca: <strong className="font-medium text-[#1C1917] dark:text-[#E5E7EB]">{epochSummary}</strong> · Etichetta:{' '}
+              <strong className="font-medium text-[#1C1917] dark:text-[#E5E7EB]">{tagSummary}</strong>
             </span>
-            <button
-              type="button"
-              onClick={() => onSelectMacroEpoch('ALL')}
-              aria-pressed={selectedMacroEpoch === 'ALL'}
-              className={`min-h-[32px] rounded-md px-2.5 py-1 text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                selectedMacroEpoch === 'ALL'
-                  ? 'bg-[#1E3A8A] text-white dark:bg-[#D97706] dark:text-[#0D1117]'
-                  : 'border border-[#E5DFD3] bg-[#FBF9F5] text-[#44403C] hover:border-[#B45309] dark:border-[#2A313C] dark:bg-[#0D1117] dark:text-[#CBD5E1] dark:hover:border-[#D97706]'
-              }`}
-            >
-              Tutte
-            </button>
-            {MACRO_EPOCHS.map((epoch) => (
+            {activeFilterCount > 0 && (
               <button
-                key={epoch}
                 type="button"
-                onClick={() => onSelectMacroEpoch(epoch)}
-                aria-pressed={selectedMacroEpoch === epoch}
-                className={`min-h-[32px] rounded-md px-2.5 py-1 text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                  selectedMacroEpoch === epoch
-                    ? 'bg-[#1E3A8A] text-white dark:bg-[#D97706] dark:text-[#0D1117]'
-                    : 'border border-[#E5DFD3] bg-[#FBF9F5] text-[#44403C] hover:border-[#B45309] dark:border-[#2A313C] dark:bg-[#0D1117] dark:text-[#CBD5E1] dark:hover:border-[#D97706]'
-                }`}
+                onClick={() => {
+                  onSelectMacroEpoch('ALL');
+                  onSelectTag('ALL');
+                }}
+                className="inline-flex shrink-0 items-center gap-1 font-semibold text-[#1E3A8A] hover:underline dark:text-[#FBBF24] cursor-pointer"
               >
-                {epoch}
+                <RotateCcw className="h-3 w-3" aria-hidden="true" />
+                <span>Azzera</span>
               </button>
-            ))}
+            )}
           </div>
+        )}
 
+        {/* Collapsible Filter Drawer: Epoca + Etichette + Espandi/Comprimi */}
+        {filtersOpen && (
           <div
-            id="archivio"
-            className="flex min-w-0 flex-wrap items-center gap-1.5 shrink-0"
+            id="collapsible-filters-drawer"
+            className="animate-fade-slide-up space-y-2.5 rounded-lg border border-[#E5DFD3] bg-[#FBF9F5] p-3 dark:border-[#2A313C] dark:bg-[#0D1117]"
           >
-            <button
-              type="button"
-              onClick={onExpandAll}
-              className="min-h-[34px] rounded-md border border-[#E5DFD3] px-2.5 py-1 text-xs font-medium text-[#44403C] hover:bg-[#F2EEE6] dark:border-[#2A313C] dark:text-[#CBD5E1] dark:hover:bg-[#212834] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-            >
-              Espandi tutti
-            </button>
-            <button
-              type="button"
-              onClick={onCollapseAll}
-              className="min-h-[34px] rounded-md border border-[#E5DFD3] px-2.5 py-1 text-xs font-medium text-[#44403C] hover:bg-[#F2EEE6] dark:border-[#2A313C] dark:text-[#CBD5E1] dark:hover:bg-[#212834] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-            >
-              Comprimi tutti
-            </button>
-            <span
-              className="hidden sm:inline-block h-4 w-px bg-[#E5DFD3] dark:bg-[#2A313C]"
-              aria-hidden="true"
-            />
-            <button
-              type="button"
-              onClick={onExportJson}
-              className="inline-flex min-h-[34px] items-center gap-1.5 rounded-md border border-[#E5DFD3] bg-[#FBF9F5] px-2.5 py-1 text-xs font-medium text-[#1C1917] hover:bg-[#F2EEE6] dark:border-[#2A313C] dark:bg-[#0D1117] dark:text-[#F3F0E8] dark:hover:bg-[#212834] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-            >
-              <Download className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-              <span>Esporta JSON</span>
-            </button>
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept="application/json,.json"
-              className="hidden"
-              aria-label="Seleziona file JSON da importare"
-              onChange={(e) => {
-                const file = e.target.files?.[0];
-                if (file) {
-                  onImportJsonFile(file);
-                  e.target.value = '';
-                }
-              }}
-            />
-            <button
-              type="button"
-              onClick={() => fileInputRef.current?.click()}
-              className="inline-flex min-h-[34px] items-center gap-1.5 rounded-md border border-[#E5DFD3] bg-[#FBF9F5] px-2.5 py-1 text-xs font-medium text-[#1C1917] hover:bg-[#F2EEE6] dark:border-[#2A313C] dark:bg-[#0D1117] dark:text-[#F3F0E8] dark:hover:bg-[#212834] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-            >
-              <Upload className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-              <span>Importa JSON</span>
-            </button>
-            <button
-              type="button"
-              onClick={onRequestReset}
-              className="inline-flex min-h-[34px] items-center gap-1.5 rounded-md border border-[#E5DFD3] bg-[#FBF9F5] px-2.5 py-1 text-xs font-medium text-[#9A3412] hover:bg-[#9A3412]/10 dark:border-[#2A313C] dark:bg-[#0D1117] dark:text-[#FDBA74] dark:hover:bg-[#EA580C]/15 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-            >
-              <RotateCcw className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-              <span>Ripristina</span>
-            </button>
-          </div>
-        </div>
+            {/* Macro-Epochs */}
+            <div className="flex flex-col gap-2 lg:flex-row lg:items-center lg:justify-between">
+              <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+                <span className="mr-1 text-[11px] font-semibold uppercase tracking-wider text-[#57534E] dark:text-[#9CA3AF] whitespace-nowrap">
+                  Epoca:
+                </span>
+                <button
+                  type="button"
+                  onClick={() => onSelectMacroEpoch('ALL')}
+                  aria-pressed={selectedMacroEpoch === 'ALL'}
+                  className={`min-h-[32px] rounded-md px-2.5 py-1 text-xs font-medium transition-all duration-200 hover:scale-[1.04] active:scale-[0.97] whitespace-nowrap shrink-0 cursor-pointer ${
+                    selectedMacroEpoch === 'ALL'
+                      ? 'bg-[#1E3A8A] text-white shadow-md ring-2 ring-[#1E3A8A]/25 dark:bg-[#D97706] dark:text-[#0D1117] dark:ring-[#F59E0B]/35'
+                      : 'border border-[#E5DFD3] bg-[#FFFFFF] text-[#44403C] hover:border-[#B45309] dark:border-[#2A313C] dark:bg-[#161B22] dark:text-[#CBD5E1] dark:hover:border-[#D97706]'
+                  }`}
+                >
+                  Tutte
+                </button>
+                {MACRO_EPOCHS.map((epoch) => {
+                  const active = selectedMacroEpoch === epoch;
+                  return (
+                    <button
+                      key={epoch}
+                      type="button"
+                      onClick={() => onSelectMacroEpoch(epoch)}
+                      aria-pressed={active}
+                      className={`min-h-[32px] rounded-md px-2.5 py-1 text-xs font-medium transition-all duration-200 hover:scale-[1.04] active:scale-[0.97] whitespace-nowrap shrink-0 cursor-pointer ${
+                        active
+                          ? 'bg-[#1E3A8A] text-white shadow-md ring-2 ring-[#1E3A8A]/25 dark:bg-[#D97706] dark:text-[#0D1117] dark:ring-[#F59E0B]/35'
+                          : 'border border-[#E5DFD3] bg-[#FFFFFF] text-[#44403C] hover:border-[#B45309] dark:border-[#2A313C] dark:bg-[#161B22] dark:text-[#CBD5E1] dark:hover:border-[#D97706]'
+                      }`}
+                    >
+                      {epoch}
+                    </button>
+                  );
+                })}
+              </div>
 
-        {/* Row 3: Compact Horizontal Tag / Color Filter Strip */}
-        <div className="flex items-center gap-2 overflow-x-auto border-t border-[#EBE6DF] pt-2.5 pb-0.5 dark:border-[#2A313C] timeline-scroll">
-          <span className="mr-1 text-xs font-semibold uppercase tracking-wider text-[#57534E] dark:text-[#9CA3AF] whitespace-nowrap shrink-0">
-            Etichette:
-          </span>
-          <button
-            type="button"
-            onClick={() => onSelectTag('ALL')}
-            aria-pressed={selectedTag === 'ALL'}
-            className={`rounded-md px-2.5 py-1 text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-              selectedTag === 'ALL'
-                ? 'bg-[#1C1917] text-white dark:bg-[#F3F0E8] dark:text-[#0D1117]'
-                : 'border border-[#E5DFD3] bg-transparent text-[#57534E] hover:text-[#1C1917] dark:border-[#2A313C] dark:text-[#9CA3AF] dark:hover:text-[#F3F0E8]'
-            }`}
-          >
-            Tutte
-          </button>
-          {availableTags.map((tag) => {
-            const active = selectedTag === tag.label;
-            return (
+              <div className="flex items-center gap-1.5 shrink-0">
+                <button
+                  type="button"
+                  onClick={onExpandAll}
+                  className="min-h-[32px] rounded-md border border-[#E5DFD3] bg-[#FFFFFF] px-2.5 py-1 text-xs font-medium text-[#44403C] hover:bg-[#F2EEE6] active:scale-[0.97] dark:border-[#2A313C] dark:bg-[#161B22] dark:text-[#CBD5E1] dark:hover:bg-[#212834] transition-all duration-150 whitespace-nowrap shrink-0 cursor-pointer"
+                >
+                  Espandi tutti
+                </button>
+                <button
+                  type="button"
+                  onClick={onCollapseAll}
+                  className="min-h-[32px] rounded-md border border-[#E5DFD3] bg-[#FFFFFF] px-2.5 py-1 text-xs font-medium text-[#44403C] hover:bg-[#F2EEE6] active:scale-[0.97] dark:border-[#2A313C] dark:bg-[#161B22] dark:text-[#CBD5E1] dark:hover:bg-[#212834] transition-all duration-150 whitespace-nowrap shrink-0 cursor-pointer"
+                >
+                  Comprimi tutti
+                </button>
+              </div>
+            </div>
+
+            {/* Animated Tags Strip */}
+            <div className="flex items-center gap-1.5 overflow-x-auto border-t border-[#EBE6DF] pt-2.5 pb-0.5 dark:border-[#2A313C] timeline-scroll">
+              <span className="mr-1 text-[11px] font-semibold uppercase tracking-wider text-[#57534E] dark:text-[#9CA3AF] whitespace-nowrap shrink-0">
+                Etichette:
+              </span>
               <button
-                key={tag.label}
                 type="button"
-                onClick={() => onSelectTag(active ? 'ALL' : tag.label)}
-                aria-pressed={active}
-                className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                  active
-                    ? 'border-[#1C1917] bg-[#F2EEE6] text-[#1C1917] dark:border-[#F3F0E8] dark:bg-[#212834] dark:text-[#F3F0E8]'
-                    : 'border-[#E5DFD3] bg-transparent text-[#44403C] hover:bg-[#F7F4EE] dark:border-[#2A313C] dark:text-[#CBD5E1] dark:hover:bg-[#212834]'
+                onClick={() => onSelectTag('ALL')}
+                aria-pressed={selectedTag === 'ALL'}
+                className={`min-h-[30px] rounded-md px-2.5 py-1 text-xs font-medium transition-all duration-200 hover:scale-[1.04] active:scale-[0.97] whitespace-nowrap shrink-0 cursor-pointer ${
+                  selectedTag === 'ALL'
+                    ? 'bg-[#1C1917] text-white shadow-md ring-2 ring-[#1C1917]/20 dark:bg-[#F3F0E8] dark:text-[#0D1117] dark:ring-[#F3F0E8]/25'
+                    : 'border border-[#E5DFD3] bg-[#FFFFFF] text-[#57534E] hover:text-[#1C1917] dark:border-[#2A313C] dark:bg-[#161B22] dark:text-[#9CA3AF] dark:hover:text-[#F3F0E8]'
                 }`}
               >
-                <span
-                  className="h-2 w-2 shrink-0 rounded-[2px]"
-                  style={{ backgroundColor: tag.color }}
-                  aria-hidden="true"
-                />
-                <span>{tag.label}</span>
-                <span className="font-mono text-[11px] tabular-nums text-[#78716C] dark:text-[#9CA3AF]">
-                  {tag.count}
-                </span>
+                Tutte
               </button>
-            );
-          })}
-        </div>
+              {availableTags.map((tag, idx) => {
+                const active = selectedTag === tag.label;
+                return (
+                  <button
+                    key={tag.label}
+                    type="button"
+                    onClick={() => onSelectTag(active ? 'ALL' : tag.label)}
+                    aria-pressed={active}
+                    style={{ animationDelay: `${Math.min(idx * 18, 180)}ms` }}
+                    className={`animate-tag-pop inline-flex min-h-[30px] items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs font-medium transition-all duration-200 hover:scale-[1.04] active:scale-[0.97] whitespace-nowrap shrink-0 cursor-pointer ${
+                      active
+                        ? 'border-[#1E3A8A] bg-[#1E3A8A]/10 text-[#1E3A8A] shadow-md ring-2 ring-[#1E3A8A]/25 dark:border-[#FBBF24] dark:bg-[#FBBF24]/15 dark:text-[#FCD34D] dark:ring-[#FBBF24]/30'
+                        : 'border-[#E5DFD3] bg-[#FFFFFF] text-[#44403C] hover:border-[#9CA3AF] hover:bg-[#F7F4EE] dark:border-[#2A313C] dark:bg-[#161B22] dark:text-[#CBD5E1] dark:hover:border-[#4B5563] dark:hover:bg-[#212834]'
+                    }`}
+                  >
+                    <span
+                      className={`h-2 w-2 shrink-0 rounded-full ${
+                        active ? 'animate-pulse ring-2 ring-current/30' : ''
+                      }`}
+                      style={{ backgroundColor: tag.color }}
+                      aria-hidden="true"
+                    />
+                    <span>{tag.label}</span>
+                    <span className="font-mono text-[11px] tabular-nums text-[#78716C] dark:text-[#9CA3AF]">
+                      {tag.count}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
 
         {importError && (
           <div
             role="alert"
-            className="flex items-center justify-between gap-4 rounded-md border border-[#9A3412]/30 bg-[#9A3412]/10 px-4 py-2.5 text-xs font-medium text-[#9A3412] dark:border-[#EA580C]/40 dark:bg-[#EA580C]/15 dark:text-[#FDBA74]"
+            className="flex items-center justify-between gap-4 rounded-md border border-[#9A3412]/30 bg-[#9A3412]/10 px-4 py-2 text-xs font-medium text-[#9A3412] dark:border-[#EA580C]/40 dark:bg-[#EA580C]/15 dark:text-[#FDBA74]"
           >
             <span>{importError}</span>
             <button

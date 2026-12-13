@@ -28,6 +28,7 @@ interface TimelineEventCardProps {
     patch: TimelineEditableDetailsPatch
   ) => void;
   onSelectTagFilter: (tagLabel: string) => void;
+  selectedTag?: string | 'ALL';
 }
 
 export function TimelineEventCard({
@@ -42,6 +43,7 @@ export function TimelineEventCard({
   onUpdatePersonalNotes,
   onUpdateEventFields,
   onSelectTagFilter,
+  selectedTag,
 }: TimelineEventCardProps) {
   const palette = CARD_COLOR_MAP[event.color] ?? CARD_COLOR_MAP.lapis;
 
@@ -74,24 +76,32 @@ export function TimelineEventCard({
       data-testid={`timeline-card-${event.id}`}
       className={
         layout === 'vertical'
-          ? 'relative min-w-0 pl-7 sm:pl-12'
-          : 'relative flex w-[340px] sm:w-[400px] shrink-0 flex-col pt-8'
+          ? 'animate-fade-slide-up relative min-w-0 pl-8 sm:pl-12'
+          : 'animate-fade-slide-up relative flex w-[340px] sm:w-[400px] shrink-0 flex-col pt-8'
       }
     >
-      {/* Timeline Node Dot */}
+      {/* Timeline Node Dot (14px normal, 20px selected/expanded with luminous ring) */}
       {layout === 'vertical' ? (
         <div
           aria-hidden="true"
-          className={`absolute left-0 top-6 flex h-5 w-5 items-center justify-center rounded-full ring-4 ${palette.nodeClass}`}
+          className={`absolute left-[11px] top-6 flex -translate-x-1/2 items-center justify-center rounded-full border-2 border-white transition-all duration-200 dark:border-[#0D1117] ${
+            isExpanded
+              ? `h-5 w-5 ring-4 shadow-md ${palette.nodeClass}`
+              : `h-3.5 w-3.5 ring-2 ${palette.nodeClass}`
+          }`}
         >
-          <span className="h-1.5 w-1.5 rounded-full bg-white" />
+          {isExpanded && <span className="h-1.5 w-1.5 rounded-full bg-white" />}
         </div>
       ) : (
         <div
           aria-hidden="true"
-          className={`absolute left-6 top-0 flex h-5 w-5 items-center justify-center rounded-full ring-4 ${palette.nodeClass}`}
+          className={`absolute left-6 top-0 flex items-center justify-center rounded-full border-2 border-white dark:border-[#0D1117] ${
+            isExpanded
+              ? `h-5 w-5 ring-4 ${palette.nodeClass}`
+              : `h-3.5 w-3.5 ring-2 ${palette.nodeClass}`
+          }`}
         >
-          <span className="h-1.5 w-1.5 rounded-full bg-white" />
+          {isExpanded && <span className="h-1.5 w-1.5 rounded-full bg-white" />}
         </div>
       )}
 
@@ -102,17 +112,15 @@ export function TimelineEventCard({
         } ${palette.topAccentClass}`}
       >
         {/* Header / Summary */}
-        <div className="flex flex-1 flex-col p-4 sm:p-6">
-          {/* Top Metadata Row: Unboxed text with typographic separators */}
+        <div className="flex flex-1 flex-col p-4 sm:p-5">
+          {/* Top Metadata Row: High-Contrast Date Pill + Typographic Separators */}
           <div className="flex items-start justify-between gap-2 sm:gap-3">
             <div className="min-w-0 flex-1">
-              <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs">
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
                 <span className="font-mono font-medium tabular-nums text-[#78716C] dark:text-[#9CA3AF]">
                   {String(index + 1).padStart(2, '0')}.
                 </span>
-                <time
-                  className={`font-mono text-sm font-semibold tabular-nums ${palette.dateTextClass}`}
-                >
+                <time className="inline-flex items-center rounded-full border border-[#1C1917]/15 bg-[#1C1917] px-2.5 py-0.5 font-mono text-xs font-bold tabular-nums text-[#FBF9F5] dark:border-[#F3F0E8]/20 dark:bg-[#F3F0E8] dark:text-[#0D1117]">
                   {event.displayDate}
                 </time>
                 {layout === 'vertical' && (
@@ -184,12 +192,12 @@ export function TimelineEventCard({
           </div>
 
           {/* Title */}
-          <h3 className="mt-2.5 font-serif text-xl sm:text-2xl font-semibold leading-snug text-[#1C1917] dark:text-[#F3F0E8] break-words">
+          <h3 className="mt-2 font-serif text-lg sm:text-xl font-semibold leading-snug text-[#1C1917] dark:text-[#F3F0E8] break-words">
             {event.title}
           </h3>
 
           {/* Dynamic Elapsed Intervals */}
-          <div className="mt-2.5 flex flex-col gap-1 border-y border-[#F2EEE6] py-2.5 text-xs dark:border-[#212834]">
+          <div className="mt-2 flex flex-col gap-1 border-y border-[#F2EEE6] py-2 text-xs dark:border-[#212834]">
             {event.customIntervalNote && (
               <div className="font-mono font-medium tabular-nums text-[#1C1917] dark:text-[#E5E7EB]">
                 Intervallo: {event.customIntervalNote}
@@ -219,29 +227,42 @@ export function TimelineEventCard({
           </div>
 
           {/* Short Description */}
-          <p className="mt-3 flex-1 text-sm leading-relaxed text-[#44403C] dark:text-[#CBD5E1]">
+          <p className="mt-2.5 flex-1 text-sm leading-relaxed text-[#44403C] dark:text-[#CBD5E1]">
             {event.shortDescription}
           </p>
 
-          {/* Footer: Unboxed Colored Tags + Accordion/Drawer Toggle */}
-          <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
-            <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1.5">
-              {event.tags.map((tag) => (
-                <button
-                  key={tag.id}
-                  type="button"
-                  onClick={() => onSelectTagFilter(tag.label)}
-                  title={`Filtra per etichetta "${tag.label}"`}
-                  className="inline-flex min-h-[28px] items-center gap-1.5 text-xs font-medium text-[#44403C] hover:underline dark:text-[#CBD5E1] cursor-pointer"
-                >
-                  <span
-                    className="h-2 w-2 shrink-0 rounded-[2px]"
-                    style={{ backgroundColor: tag.color }}
-                    aria-hidden="true"
-                  />
-                  <span>{tag.label}</span>
-                </button>
-              ))}
+          {/* Footer: Animated Interactive Tags + Accordion/Drawer Toggle */}
+          <div className="mt-3.5 flex flex-wrap items-center justify-between gap-2.5">
+            <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+              {event.tags.map((tag, tagIdx) => {
+                const isTagActive =
+                  selectedTag != null &&
+                  selectedTag !== 'ALL' &&
+                  selectedTag === tag.label;
+                return (
+                  <button
+                    key={tag.id}
+                    type="button"
+                    onClick={() => onSelectTagFilter(tag.label)}
+                    title={`Filtra per etichetta "${tag.label}"`}
+                    style={{ animationDelay: `${Math.min(tagIdx * 24, 140)}ms` }}
+                    className={`animate-tag-pop inline-flex min-h-[28px] items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-medium transition-all duration-200 hover:scale-[1.04] active:scale-[0.97] cursor-pointer ${
+                      isTagActive
+                        ? 'border-[#1E3A8A] bg-[#1E3A8A]/10 text-[#1E3A8A] shadow-sm ring-2 ring-[#1E3A8A]/20 dark:border-[#FBBF24] dark:bg-[#FBBF24]/15 dark:text-[#FCD34D] dark:ring-[#FBBF24]/25'
+                        : 'border-[#E5DFD3] bg-[#FBF9F5] text-[#44403C] hover:border-[#9CA3AF] hover:bg-[#F2EEE6] dark:border-[#2A313C] dark:bg-[#0D1117] dark:text-[#CBD5E1] dark:hover:border-[#4B5563] dark:hover:bg-[#212834]'
+                    }`}
+                  >
+                    <span
+                      className={`h-2 w-2 shrink-0 rounded-full ${
+                        isTagActive ? 'animate-pulse ring-2 ring-current/30' : ''
+                      }`}
+                      style={{ backgroundColor: tag.color }}
+                      aria-hidden="true"
+                    />
+                    <span>{tag.label}</span>
+                  </button>
+                );
+              })}
             </div>
 
             <button
@@ -271,6 +292,8 @@ export function TimelineEventCard({
             onEdit={onEdit}
             onUpdatePersonalNotes={onUpdatePersonalNotes}
             onUpdateEventFields={onUpdateEventFields}
+            onSelectTagFilter={onSelectTagFilter}
+            selectedTag={selectedTag}
           />
         )}
       </div>

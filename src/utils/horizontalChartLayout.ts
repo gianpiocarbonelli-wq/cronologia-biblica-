@@ -276,17 +276,28 @@ export function computeHorizontalChartLayout(
       ? lastDatedX + cfg.pointCardWidth + 32
       : datedStartX;
 
-  // Build axis ticks from anchors with minimum visual label spacing
+  // Build axis ticks from anchors with generous spacing so high-contrast date pills never overlap
+  const minTickSpacing =
+    zoom === 'compact' ? 136 : zoom === 'standard' ? 122 : 112;
   const axisTicks: ChartAxisTick[] = [];
   let lastTickLabelX = -Infinity;
-  for (const yr of uniqueAnchors) {
+  for (let i = 0; i < uniqueAnchors.length; i++) {
+    const yr = uniqueAnchors[i];
     const x = anchorXMap.get(yr)!;
-    if (x - lastTickLabelX >= 74 || yr === uniqueAnchors[uniqueAnchors.length - 1]) {
+    const isLast = i === uniqueAnchors.length - 1;
+    if (x - lastTickLabelX >= minTickSpacing) {
       axisTicks.push({
         linearYear: yr,
         x,
         label: formatAxisTickLabel(yr),
       });
+      lastTickLabelX = x;
+    } else if (isLast && axisTicks.length > 1) {
+      axisTicks[axisTicks.length - 1] = {
+        linearYear: yr,
+        x,
+        label: formatAxisTickLabel(yr),
+      };
       lastTickLabelX = x;
     }
   }
