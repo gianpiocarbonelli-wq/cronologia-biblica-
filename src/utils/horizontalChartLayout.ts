@@ -55,22 +55,22 @@ const ZOOM_CONFIG: Record<
   }
 > = {
   compact: {
-    zoomFactor: 0.72,
-    minAnchorGap: 36,
-    pointCardWidth: 186,
-    minRangeCardWidth: 186,
+    zoomFactor: 0.78,
+    minAnchorGap: 42,
+    pointCardWidth: 204,
+    minRangeCardWidth: 204,
   },
   standard: {
-    zoomFactor: 1,
-    minAnchorGap: 46,
-    pointCardWidth: 218,
-    minRangeCardWidth: 218,
+    zoomFactor: 1.06,
+    minAnchorGap: 56,
+    pointCardWidth: 248,
+    minRangeCardWidth: 248,
   },
   wide: {
-    zoomFactor: 1.45,
-    minAnchorGap: 60,
-    pointCardWidth: 252,
-    minRangeCardWidth: 252,
+    zoomFactor: 1.52,
+    minAnchorGap: 72,
+    pointCardWidth: 292,
+    minRangeCardWidth: 292,
   },
 };
 
@@ -322,7 +322,7 @@ export function computeHorizontalChartLayout(
     const group = bandItemsMap.get(macroEpoch)!;
     // Track rightmost X occupied in each sub-lane for collision-free horizontal packing
     const subLaneRightEdges: number[] = [];
-    const LANE_GAP_PX = 14;
+    const LANE_GAP_PX = 18;
 
     const laidOutItems: ChartItemLayout[] = group.map((item) => {
       let anchorX: number;

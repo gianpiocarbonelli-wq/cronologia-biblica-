@@ -37,6 +37,7 @@ import { ErrorBoundary } from './components/ErrorBoundary';
 import { ResponsiveDrawerSheet } from './components/ResponsiveDrawerSheet';
 import { TimelineEventDetails } from './components/TimelineEventDetails';
 import { BibbiaMediaView } from './components/BibbiaMediaView';
+import { ArchivioMediaView } from './components/ArchivioMediaView';
 
 const STORAGE_EVENTS_V1_KEY = 'cronologia_biblica_events_v1';
 const STORAGE_EVENTS_KEY = 'cronologia_biblica_events_v2';
@@ -159,6 +160,7 @@ export default function App() {
   );
   const [resetConfirmOpen, setResetConfirmOpen] = useState(false);
   const [mediaAddSignal, setMediaAddSignal] = useState(0);
+  const [archiveAddSignal, setArchiveAddSignal] = useState(0);
 
   const isFirstRender = useRef(true);
 
@@ -438,6 +440,14 @@ export default function App() {
         onChangeMode={setActiveMode}
         onAddEvent={handleOpenCreateModal}
         onAddMedia={() => setMediaAddSignal((n) => n + 1)}
+        onAddArchive={() => setArchiveAddSignal((n) => n + 1)}
+        theme={prefs.theme}
+        onToggleTheme={() =>
+          setPrefs((p) => ({
+            ...p,
+            theme: p.theme === 'light' ? 'dark' : 'light',
+          }))
+        }
         saveStatusText={saveStatusText}
         onExportJson={handleExportJson}
         onImportJsonFile={handleImportJsonFile}
@@ -487,9 +497,9 @@ export default function App() {
           <div id="timeline">
             <section
               aria-label="Linea del tempo cronologica"
-              className="mx-auto max-w-[1280px] px-3 py-3 sm:px-6 sm:py-4 lg:px-8"
+              className="mx-auto max-w-[1480px] px-3 py-3 sm:px-6 sm:py-4 lg:px-8 lg:py-3"
             >
-              <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+              <div className="mb-2.5 flex flex-wrap items-center justify-between gap-3">
                 <div>
                   <h2 className="font-serif text-xl sm:text-2xl font-semibold text-[#1C1917] dark:text-[#F3F0E8]">
                     Sequenza Cronologica
@@ -635,10 +645,16 @@ export default function App() {
             <BibbiaMediaView externalOpenAddSignal={mediaAddSignal} />
           </ErrorBoundary>
         )}
+
+        {activeMode === 'archive' && (
+          <ErrorBoundary sectionTitle="Archivio Media & Note">
+            <ArchivioMediaView externalOpenAddSignal={archiveAddSignal} />
+          </ErrorBoundary>
+        )}
       </main>
 
       <footer className="print:hidden border-t border-[#E5DFD3] bg-[#FBF9F5] py-6 text-xs text-[#57534E] dark:border-[#2A313C] dark:bg-[#0D1117] dark:text-[#9CA3AF]">
-        <div className="mx-auto flex max-w-[1280px] flex-col items-start justify-between gap-3 px-4 sm:flex-row sm:items-center sm:px-6 lg:px-8">
+        <div className="mx-auto flex max-w-[1480px] flex-col items-start justify-between gap-3 px-4 sm:flex-row sm:items-center sm:px-6 lg:px-8">
           <p>
             Cronologia Biblica Completa e Multimediale · PWA offline-ready ·
             Computo continuo dal 4026 a.E.V. senza anno zero.

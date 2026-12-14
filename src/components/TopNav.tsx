@@ -4,11 +4,14 @@ import {
   Clock,
   Columns2,
   Download,
+  FolderKanban,
   GraduationCap,
+  Moon,
   MoreVertical,
   Plus,
   Printer,
   RotateCcw,
+  Sun,
   Upload,
 } from 'lucide-react';
 import type { ActiveMode } from '../types/timeline';
@@ -19,6 +22,9 @@ interface TopNavProps {
   onChangeMode: (mode: ActiveMode) => void;
   onAddEvent: () => void;
   onAddMedia?: () => void;
+  onAddArchive?: () => void;
+  theme?: 'light' | 'dark';
+  onToggleTheme?: () => void;
   saveStatusText: string;
   onExportJson: () => void;
   onImportJsonFile: (file: File) => void;
@@ -46,6 +52,12 @@ const NAV_MODES: {
     shortLabel: 'Bibbia Media',
     Icon: BookMarked,
   },
+  {
+    id: 'archive',
+    label: 'Archivio Media & Note',
+    shortLabel: 'Archivio Media & Note',
+    Icon: FolderKanban,
+  },
 ];
 
 export function TopNav({
@@ -53,6 +65,9 @@ export function TopNav({
   onChangeMode,
   onAddEvent,
   onAddMedia,
+  onAddArchive,
+  theme,
+  onToggleTheme,
   saveStatusText,
   onExportJson,
   onImportJsonFile,
@@ -99,7 +114,7 @@ export function TopNav({
   return (
     <header className="print:hidden sticky top-0 z-30 border-b border-[#E5DFD3] bg-[#FBF9F5]/95 dark:border-[#2A313C] dark:bg-[#0D1117]/95 backdrop-blur-md">
       {/* Level 1: Compact Brand + Autosave Micro-Indicator + Primary "+ Aggiungi" + "⋮" Menu */}
-      <div className="mx-auto flex max-w-[1280px] items-center justify-between gap-2 px-3 py-2 sm:px-6 lg:px-8">
+      <div className="mx-auto flex max-w-[1480px] items-center justify-between gap-2 px-3 py-2 sm:px-6 lg:px-8">
         <div className="flex min-w-0 items-center gap-2.5">
           <button
             type="button"
@@ -139,24 +154,56 @@ export function TopNav({
         <div className="flex items-center gap-1.5 shrink-0">
           <PWAInstallButton />
 
+          {(activeMode === 'media' || activeMode === 'archive') && onToggleTheme && (
+            <button
+              type="button"
+              onClick={onToggleTheme}
+              aria-label={
+                theme === 'dark' ? 'Attiva tema chiaro' : 'Attiva tema scuro'
+              }
+              title={
+                theme === 'dark' ? 'Attiva tema chiaro' : 'Attiva tema scuro'
+              }
+              className="inline-flex min-h-[36px] min-w-[36px] items-center justify-center rounded-md border border-[#E5DFD3] bg-[#FFFFFF] text-[#44403C] hover:bg-[#F2EEE6] active:scale-[0.97] dark:border-[#2A313C] dark:bg-[#161B22] dark:text-[#CBD5E1] dark:hover:bg-[#212834] transition-all duration-150 cursor-pointer"
+            >
+              {theme === 'dark' ? (
+                <Sun className="h-4 w-4 text-[#FBBF24]" aria-hidden="true" />
+              ) : (
+                <Moon className="h-4 w-4 text-[#1E3A8A]" aria-hidden="true" />
+              )}
+            </button>
+          )}
+
           <button
             type="button"
             onClick={
-              activeMode === 'media' && onAddMedia ? onAddMedia : onAddEvent
+              activeMode === 'archive' && onAddArchive
+                ? onAddArchive
+                : activeMode === 'media' && onAddMedia
+                ? onAddMedia
+                : onAddEvent
             }
             aria-label={
-              activeMode === 'media'
+              activeMode === 'archive'
+                ? 'Nuova scheda in Archivio Media & Note'
+                : activeMode === 'media'
                 ? 'Aggiungi risorsa a Bibbia Media'
                 : 'Aggiungi Evento'
             }
             className="inline-flex min-h-[36px] items-center gap-1 rounded-md bg-[#1E3A8A] px-2.5 sm:px-3 py-1.5 text-xs font-semibold text-white shadow-xs hover:bg-[#172E6E] active:scale-[0.97] dark:bg-[#D97706] dark:text-[#0D1117] dark:hover:bg-[#F59E0B] transition-all duration-150 whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1E3A8A] dark:focus-visible:outline-[#FBBF24]"
           >
             <Plus className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-            <span>{activeMode === 'media' ? 'Nuova Voce' : 'Aggiungi'}</span>
+            <span>
+              {activeMode === 'archive'
+                ? 'Nuova Scheda'
+                : activeMode === 'media'
+                ? 'Nuova Voce'
+                : 'Aggiungi'}
+            </span>
           </button>
 
           {/* Compact "⋮" Archive Dropdown for Cronologia (Export, Import, Reset) */}
-          {activeMode !== 'media' && (
+          {activeMode !== 'media' && activeMode !== 'archive' && (
             <div ref={menuContainerRef} className="relative">
               <button
                 type="button"
@@ -237,7 +284,7 @@ export function TopNav({
         aria-label="Modalità di navigazione"
         className="border-t border-[#EBE6DF] bg-[#F7F4EE]/90 dark:border-[#212834] dark:bg-[#11161F]/90"
       >
-        <div className="timeline-scroll mx-auto flex max-w-[1280px] items-center justify-between sm:justify-start gap-1 sm:gap-2 overflow-x-auto px-2 sm:px-6 lg:px-8">
+        <div className="timeline-scroll mx-auto flex max-w-[1480px] items-center justify-between sm:justify-start gap-1 sm:gap-2 overflow-x-auto px-2 sm:px-6 lg:px-8">
           {NAV_MODES.map(({ id, shortLabel, Icon }) => {
             const active = activeMode === id;
             return (

@@ -316,7 +316,7 @@ export function BibbiaMediaView({
     <section
       aria-label="Bibbia Media: Biblioteca canonica da Genesi 1:1 a Rivelazione 22:21"
       data-testid="bibbia-media-view"
-      className="mx-auto max-w-[1280px] space-y-4 px-3 py-4 sm:px-6 lg:px-8"
+      className="mx-auto max-w-[1480px] space-y-4 px-3 py-4 sm:px-6 lg:px-8"
     >
       {/* Compact Header & Isolated JSON Archive Actions */}
       <div className="rounded-lg border border-[#E5DFD3] bg-[#F7F4EE] p-4 dark:border-[#2A313C] dark:bg-[#11161F]">

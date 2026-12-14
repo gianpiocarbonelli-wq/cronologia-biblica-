@@ -50,9 +50,9 @@ interface HorizontalTimelineProps {
 const DRAG_IGNORE_SELECTOR =
   'a, input, textarea, select, option, label, iframe, [data-no-drag="true"]';
 
-const SUB_LANE_HEIGHT = 82;
-const BAND_HEADER_HEIGHT = 26;
-const BAND_BOTTOM_PAD = 8;
+const SUB_LANE_HEIGHT = 132;
+const BAND_HEADER_HEIGHT = 28;
+const BAND_BOTTOM_PAD = 14;
 
 function scrollChildHorizontally(
   container: HTMLElement | null,
@@ -461,7 +461,25 @@ export function HorizontalTimeline({
       </div>
 
       {/* Horizontal Banded & Parallel-Track Timeline Chart */}
-      <div className="overflow-hidden rounded-lg border border-[#E5DFD3] bg-[#FFFFFF] shadow-xs dark:border-[#2A313C] dark:bg-[#161B22]">
+      <div className="relative overflow-hidden rounded-lg border border-[#E5DFD3] bg-[#FFFFFF] shadow-xs dark:border-[#2A313C] dark:bg-[#161B22]">
+        {/* Mouse-friendly floating desktop left/right pan buttons aligned cleanly on the axis ruler */}
+        <button
+          type="button"
+          onClick={() => scrollTrackBy('left')}
+          aria-label="Scorri linea del tempo a sinistra"
+          className="hidden lg:inline-flex absolute left-2.5 top-[50px] z-30 h-9 w-9 items-center justify-center rounded-full border border-[#D6CEBE] bg-[#FFFFFF]/92 text-[#1C1917] shadow-md backdrop-blur-xs hover:bg-[#F2EEE6] hover:scale-105 active:scale-95 dark:border-[#374151] dark:bg-[#161B22]/92 dark:text-[#F3F0E8] dark:hover:bg-[#212834] transition-all cursor-pointer"
+        >
+          <ChevronLeft className="h-4 w-4" aria-hidden="true" />
+        </button>
+        <button
+          type="button"
+          onClick={() => scrollTrackBy('right')}
+          aria-label="Scorri linea del tempo a destra"
+          className="hidden lg:inline-flex absolute right-2.5 top-[50px] z-30 h-9 w-9 items-center justify-center rounded-full border border-[#D6CEBE] bg-[#FFFFFF]/92 text-[#1C1917] shadow-md backdrop-blur-xs hover:bg-[#F2EEE6] hover:scale-105 active:scale-95 dark:border-[#374151] dark:bg-[#161B22]/92 dark:text-[#F3F0E8] dark:hover:bg-[#212834] transition-all cursor-pointer"
+        >
+          <ChevronRight className="h-4 w-4" aria-hidden="true" />
+        </button>
+
         <div
           ref={trackRef}
           tabIndex={0}
@@ -470,7 +488,7 @@ export function HorizontalTimeline({
           onMouseDown={handleTrackMouseDown}
           onKeyDown={handleTrackKeyDown}
           data-testid="timeline-horizontal-container"
-          className={`timeline-scroll relative overflow-x-auto touch-pan-x touch-pan-y overscroll-x-contain focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1E3A8A]/40 dark:focus-visible:ring-[#D97706]/50 ${
+          className={`timeline-scroll relative overflow-x-auto lg:min-h-[460px] xl:min-h-[500px] lg:max-h-[68vh] lg:overflow-y-auto touch-pan-x touch-pan-y overscroll-x-contain focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1E3A8A]/40 dark:focus-visible:ring-[#D97706]/50 ${
             isDragging ? 'cursor-grabbing select-none' : 'cursor-grab'
           }`}
         >
@@ -516,7 +534,7 @@ export function HorizontalTimeline({
             {/* 2. High-Contrast 4px Continuous Timeline Axis + Progress Bar + Pill Dates + Large Nodes */}
             <div
               aria-label="Scala delle date cronologiche"
-              className="relative h-16 border-b border-[#D6CEBE] bg-[#FBF9F5] dark:border-[#2A313C] dark:bg-[#0D1117]"
+              className="relative h-16 md:h-[72px] border-b border-[#D6CEBE] bg-[#FBF9F5] dark:border-[#2A313C] dark:bg-[#0D1117]"
             >
               {chartLayout.hasPreZone && (
                 <div
@@ -532,13 +550,13 @@ export function HorizontalTimeline({
               {/* Base 4px Epoch Gradient Track */}
               <div
                 aria-hidden="true"
-                className="pointer-events-none absolute left-0 right-0 bottom-4 h-1 rounded-full bg-gradient-to-r from-[#1E3A8A] via-[#B45309] to-[#14532D] opacity-30 dark:from-[#3B82F6] dark:via-[#F59E0B] dark:to-[#22C55E]"
+                className="pointer-events-none absolute left-0 right-0 bottom-4 md:bottom-5 h-1 rounded-full bg-gradient-to-r from-[#1E3A8A] via-[#B45309] to-[#14532D] opacity-30 dark:from-[#3B82F6] dark:via-[#F59E0B] dark:to-[#22C55E]"
               />
 
               {/* Active Traversed Progress Bar */}
               <div
                 aria-hidden="true"
-                className="pointer-events-none absolute left-0 bottom-4 h-1 rounded-full bg-gradient-to-r from-[#1E3A8A] via-[#B45309] to-[#14532D] shadow-[0_0_8px_rgba(180,83,9,0.35)] transition-all duration-300 dark:from-[#3B82F6] dark:via-[#F59E0B] dark:to-[#22C55E] dark:shadow-[0_0_10px_rgba(245,158,11,0.45)]"
+                className="pointer-events-none absolute left-0 bottom-4 md:bottom-5 h-1 rounded-full bg-gradient-to-r from-[#1E3A8A] via-[#B45309] to-[#14532D] shadow-[0_0_8px_rgba(180,83,9,0.35)] transition-all duration-300 dark:from-[#3B82F6] dark:via-[#F59E0B] dark:to-[#22C55E] dark:shadow-[0_0_10px_rgba(245,158,11,0.45)]"
                 style={{ width: `${Math.max(16, activeAxisX)}px` }}
               />
 
@@ -546,13 +564,13 @@ export function HorizontalTimeline({
               {chartLayout.axisTicks.map((tick) => (
                 <div
                   key={`tick-${tick.linearYear}`}
-                  className="pointer-events-none absolute top-1.5 bottom-4 flex w-0 -translate-x-1/2 flex-col items-center justify-between"
+                  className="pointer-events-none absolute top-1.5 bottom-4 md:bottom-5 flex w-0 -translate-x-1/2 flex-col items-center justify-between"
                   style={{ left: `${tick.x}px` }}
                 >
-                  <span className="whitespace-nowrap rounded-full border border-[#1C1917]/90 bg-[#1C1917] px-2.5 py-0.5 font-mono text-[10px] font-bold tabular-nums text-[#FBF9F5] shadow-xs dark:border-[#F3F0E8]/90 dark:bg-[#F3F0E8] dark:text-[#0D1117]">
+                  <span className="whitespace-nowrap rounded-full border border-[#1C1917]/90 bg-[#1C1917] px-2.5 py-0.5 font-mono text-[10px] md:text-[11px] font-bold tabular-nums text-[#FBF9F5] shadow-xs dark:border-[#F3F0E8]/90 dark:bg-[#F3F0E8] dark:text-[#0D1117]">
                     {tick.label}
                   </span>
-                  <span className="h-3 w-0.5 bg-[#78716C]/70 dark:bg-[#94A3B8]/60" />
+                  <span className="h-3.5 w-0.5 bg-[#78716C]/70 dark:bg-[#94A3B8]/60" />
                 </div>
               ))}
 
@@ -572,7 +590,7 @@ export function HorizontalTimeline({
                       left: `${node.x}px`,
                       backgroundColor: palette.hex,
                     }}
-                    className={`absolute bottom-4 -translate-x-1/2 translate-y-1/2 rounded-full border-2 border-white transition-all duration-200 cursor-pointer dark:border-[#0D1117] ${
+                    className={`absolute bottom-4 md:bottom-5 -translate-x-1/2 translate-y-1/2 rounded-full border-2 border-white transition-all duration-200 cursor-pointer dark:border-[#0D1117] ${
                       node.isSelected
                         ? 'z-20 h-5 w-5 ring-4 ring-[#1E3A8A]/35 shadow-[0_0_12px_rgba(30,58,138,0.45)] dark:ring-[#F59E0B]/45 dark:shadow-[0_0_12px_rgba(245,158,11,0.55)]'
                         : 'z-10 h-3.5 w-3.5 hover:scale-125 shadow-xs'
@@ -757,9 +775,9 @@ export function HorizontalTimeline({
                             </div>
                           )}
 
-                          {/* Compact Event Card with High-Contrast Date Badge + Animated Tags */}
+                          {/* Compact Event Card with High-Contrast Date Badge + 2-Line Title + Animated Tags */}
                           <div
-                            className={`rounded-md border px-2 py-1.5 transition-all duration-200 ${
+                            className={`rounded-md border px-2.5 py-2 transition-all duration-200 ${
                               item.isDated
                                 ? 'border-[#E5DFD3] bg-[#FFFFFF] hover:border-[#9CA3AF] dark:border-[#2A313C] dark:bg-[#161B22] dark:hover:border-[#4B5563]'
                                 : 'border-dashed border-[#C8BFA9] bg-[#FBF9F5] hover:border-[#78716C] dark:border-[#374151] dark:bg-[#0D1117] dark:hover:border-[#6B7280]'
@@ -808,13 +826,13 @@ export function HorizontalTimeline({
                                 )}
                               </div>
 
-                              <div className="mt-1 truncate font-serif text-[13px] font-semibold leading-tight text-[#1C1917] dark:text-[#F3F0E8]">
+                              <div className="mt-1 line-clamp-2 min-h-[2.15rem] font-serif text-[13px] lg:text-[13.5px] font-semibold leading-snug text-[#1C1917] dark:text-[#F3F0E8]">
                                 {ev.title}
                               </div>
                             </button>
 
                             {ev.tags.length > 0 && (
-                              <div className="mt-1 flex items-center gap-1 overflow-hidden">
+                              <div className="mt-1.5 flex items-center gap-1 overflow-hidden">
                                 {ev.tags.slice(0, 2).map((tag) => {
                                   const isTagActive = selectedTag === tag.label;
                                   return (
@@ -827,7 +845,7 @@ export function HorizontalTimeline({
                                         onSelectTagFilter(tag.label);
                                       }}
                                       title={`Filtra per etichetta "${tag.label}"`}
-                                      className={`animate-tag-pop inline-flex min-w-0 max-w-[110px] items-center gap-1 rounded-full border px-1.5 py-0.5 text-[10px] font-medium transition-all duration-200 hover:scale-[1.04] active:scale-[0.97] cursor-pointer ${
+                                      className={`animate-tag-pop inline-flex min-w-0 max-w-[116px] lg:max-w-[144px] items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-medium transition-all duration-200 hover:scale-[1.04] active:scale-[0.97] cursor-pointer ${
                                         isTagActive
                                           ? 'border-[#1E3A8A] bg-[#1E3A8A]/12 text-[#1E3A8A] shadow-xs dark:border-[#FBBF24] dark:bg-[#FBBF24]/15 dark:text-[#FCD34D]'
                                           : 'border-[#E5DFD3] bg-[#FBF9F5] text-[#57534E] hover:border-[#9CA3AF] dark:border-[#2A313C] dark:bg-[#0D1117] dark:text-[#CBD5E1]'

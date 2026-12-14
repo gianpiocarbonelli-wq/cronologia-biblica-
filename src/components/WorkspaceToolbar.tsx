@@ -67,7 +67,7 @@ export function WorkspaceToolbar({
       aria-label="Strumenti di ricerca e filtri"
       className="border-b border-[#E5DFD3] bg-[#FFFFFF] dark:border-[#2A313C] dark:bg-[#161B22]"
     >
-      <div className="mx-auto max-w-[1280px] space-y-2 px-3 py-2.5 sm:px-6 lg:px-8">
+      <div className="mx-auto max-w-[1480px] space-y-2 px-3 py-2.5 sm:px-6 lg:px-8 lg:py-2">
         {/* Single Row: Search + Vertical/Horizontal + Theme Icon + Collapsible Filter Drawer Toggle */}
         <div className="flex flex-wrap sm:flex-nowrap items-center gap-2">
           <div className="relative min-w-[180px] flex-1">

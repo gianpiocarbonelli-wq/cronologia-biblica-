@@ -76,7 +76,7 @@ export function ParallelHistoryView({
   return (
     <section
       aria-label="Vista Parallela: Bibbia e Storia Mondiale"
-      className="mx-auto max-w-[1280px] px-4 py-7 sm:px-6 lg:px-8"
+      className="mx-auto max-w-[1480px] px-4 py-7 sm:px-6 lg:px-8"
       data-testid="parallel-history-view"
     >
       <div className="mb-6 flex flex-col gap-4 border-b border-[#E5DFD3] pb-5 dark:border-[#2A313C] lg:flex-row lg:items-end lg:justify-between">
