@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import {
+  BookMarked,
   Clock,
   Columns2,
   Download,
@@ -17,6 +18,7 @@ interface TopNavProps {
   activeMode: ActiveMode;
   onChangeMode: (mode: ActiveMode) => void;
   onAddEvent: () => void;
+  onAddMedia?: () => void;
   saveStatusText: string;
   onExportJson: () => void;
   onImportJsonFile: (file: File) => void;
@@ -38,12 +40,19 @@ const NAV_MODES: {
   },
   { id: 'quiz', label: 'Quiz di Ripasso', shortLabel: 'Quiz', Icon: GraduationCap },
   { id: 'print', label: 'Stampa / PDF', shortLabel: 'Stampa', Icon: Printer },
+  {
+    id: 'media',
+    label: 'Bibbia Media',
+    shortLabel: 'Bibbia Media',
+    Icon: BookMarked,
+  },
 ];
 
 export function TopNav({
   activeMode,
   onChangeMode,
   onAddEvent,
+  onAddMedia,
   saveStatusText,
   onExportJson,
   onImportJsonFile,
@@ -132,26 +141,33 @@ export function TopNav({
 
           <button
             type="button"
-            onClick={onAddEvent}
-            aria-label="Aggiungi Evento"
+            onClick={
+              activeMode === 'media' && onAddMedia ? onAddMedia : onAddEvent
+            }
+            aria-label={
+              activeMode === 'media'
+                ? 'Aggiungi risorsa a Bibbia Media'
+                : 'Aggiungi Evento'
+            }
             className="inline-flex min-h-[36px] items-center gap-1 rounded-md bg-[#1E3A8A] px-2.5 sm:px-3 py-1.5 text-xs font-semibold text-white shadow-xs hover:bg-[#172E6E] active:scale-[0.97] dark:bg-[#D97706] dark:text-[#0D1117] dark:hover:bg-[#F59E0B] transition-all duration-150 whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1E3A8A] dark:focus-visible:outline-[#FBBF24]"
           >
             <Plus className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-            <span>Aggiungi</span>
+            <span>{activeMode === 'media' ? 'Nuova Voce' : 'Aggiungi'}</span>
           </button>
 
-          {/* Compact "⋮" Archive Dropdown (Export, Import, Reset) */}
-          <div ref={menuContainerRef} className="relative">
-            <button
-              type="button"
-              onClick={() => setMenuOpen((prev) => !prev)}
-              aria-expanded={menuOpen}
-              aria-haspopup="menu"
-              aria-label="Menu archivio JSON e ripristino"
-              className="inline-flex min-h-[36px] min-w-[36px] items-center justify-center rounded-md border border-[#E5DFD3] bg-[#FFFFFF] text-[#44403C] hover:bg-[#F2EEE6] active:scale-[0.97] dark:border-[#2A313C] dark:bg-[#161B22] dark:text-[#CBD5E1] dark:hover:bg-[#212834] transition-all duration-150 cursor-pointer"
-            >
-              <MoreVertical className="h-4 w-4" aria-hidden="true" />
-            </button>
+          {/* Compact "⋮" Archive Dropdown for Cronologia (Export, Import, Reset) */}
+          {activeMode !== 'media' && (
+            <div ref={menuContainerRef} className="relative">
+              <button
+                type="button"
+                onClick={() => setMenuOpen((prev) => !prev)}
+                aria-expanded={menuOpen}
+                aria-haspopup="menu"
+                aria-label="Menu archivio JSON e ripristino"
+                className="inline-flex min-h-[36px] min-w-[36px] items-center justify-center rounded-md border border-[#E5DFD3] bg-[#FFFFFF] text-[#44403C] hover:bg-[#F2EEE6] active:scale-[0.97] dark:border-[#2A313C] dark:bg-[#161B22] dark:text-[#CBD5E1] dark:hover:bg-[#212834] transition-all duration-150 cursor-pointer"
+              >
+                <MoreVertical className="h-4 w-4" aria-hidden="true" />
+              </button>
 
             <input
               ref={fileInputRef}
@@ -209,9 +225,10 @@ export function TopNav({
                   <RotateCcw className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                   <span>Ripristina predefiniti</span>
                 </button>
-              </div>
-            )}
-          </div>
+                </div>
+              )}
+            </div>
+          )}
         </div>
       </div>
 

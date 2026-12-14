@@ -77,7 +77,7 @@ export interface ComputedTimelineEvent extends TimelineEvent {
 }
 
 export type ViewLayout = 'vertical' | 'horizontal';
-export type ActiveMode = 'timeline' | 'parallel' | 'quiz' | 'print';
+export type ActiveMode = 'timeline' | 'parallel' | 'quiz' | 'print' | 'media';
 
 export interface AppPreferences {
   theme: 'light' | 'dark';

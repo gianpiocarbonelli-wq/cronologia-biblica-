@@ -36,6 +36,7 @@ import { OfflineIndicator } from './components/OfflineIndicator';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { ResponsiveDrawerSheet } from './components/ResponsiveDrawerSheet';
 import { TimelineEventDetails } from './components/TimelineEventDetails';
+import { BibbiaMediaView } from './components/BibbiaMediaView';
 
 const STORAGE_EVENTS_V1_KEY = 'cronologia_biblica_events_v1';
 const STORAGE_EVENTS_KEY = 'cronologia_biblica_events_v2';
@@ -157,6 +158,7 @@ export default function App() {
     null
   );
   const [resetConfirmOpen, setResetConfirmOpen] = useState(false);
+  const [mediaAddSignal, setMediaAddSignal] = useState(0);
 
   const isFirstRender = useRef(true);
 
@@ -435,6 +437,7 @@ export default function App() {
         activeMode={activeMode}
         onChangeMode={setActiveMode}
         onAddEvent={handleOpenCreateModal}
+        onAddMedia={() => setMediaAddSignal((n) => n + 1)}
         saveStatusText={saveStatusText}
         onExportJson={handleExportJson}
         onImportJsonFile={handleImportJsonFile}
@@ -624,6 +627,12 @@ export default function App() {
             <PrintDocumentView
               events={hasActiveFilters ? filteredEvents : computedEvents}
             />
+          </ErrorBoundary>
+        )}
+
+        {activeMode === 'media' && (
+          <ErrorBoundary sectionTitle="Bibbia Media">
+            <BibbiaMediaView externalOpenAddSignal={mediaAddSignal} />
           </ErrorBoundary>
         )}
       </main>
