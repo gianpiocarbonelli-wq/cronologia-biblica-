@@ -5,17 +5,24 @@ import { formatItalianNumber } from '../utils/chronology';
 interface HeroOverviewProps {
   totalEvents: number;
   filteredCount: number;
+  isDesktopExpanded?: boolean;
 }
 
-export function HeroOverview({ totalEvents, filteredCount }: HeroOverviewProps) {
+export function HeroOverview({
+  totalEvents,
+  filteredCount,
+  isDesktopExpanded = false,
+}: HeroOverviewProps) {
   const [imgError, setImgError] = useState(false);
 
   return (
     <section
       id="panoramica"
-      className="border-b border-[#E5DFD3] dark:border-[#2A313C] bg-[#F7F4EE] dark:bg-[#11161F]"
+      className={`border-b border-[#E5DFD3] dark:border-[#2A313C] bg-gradient-to-b from-[#FBF9F5] via-[#F7F3EA] to-[#F3EDE0] dark:from-[#0D1117] dark:via-[#11161F] dark:to-[#131A24] ${
+        isDesktopExpanded ? 'lg:hidden' : ''
+      }`}
     >
-      <div className="mx-auto flex max-w-[1480px] flex-col gap-3 px-3 py-3 sm:flex-row sm:items-center sm:justify-between sm:gap-6 sm:px-6 lg:px-8 lg:py-2.5">
+      <div className="mx-auto flex max-w-[1480px] flex-col gap-3 px-3 py-3 sm:flex-row sm:items-center sm:justify-between sm:gap-6 sm:px-6 lg:max-w-none lg:w-full lg:px-6 xl:px-8 lg:py-2.5">
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
             <h1 className="font-serif text-lg sm:text-2xl font-semibold tracking-tight text-[#1C1917] dark:text-[#F3F0E8]">

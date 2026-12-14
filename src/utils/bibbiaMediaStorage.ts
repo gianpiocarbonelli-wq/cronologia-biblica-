@@ -9,11 +9,26 @@ import type {
   BibbiaMediaFilterType,
   BibbiaMediaLinkItem,
   BibbiaMediaLinkType,
+  BibbiaTopicTag,
   BibleTestament,
 } from '../types/bibbiaMedia';
 
 export const BIBBIA_MEDIA_STORAGE_KEY = 'bibbia_media_db_v1';
 export const BIBBIA_MEDIA_UNDO_SNAPSHOT_KEY = 'bibbia_media_undo_snapshot_v1';
+export const LEGACY_ARCHIVIO_MEDIA_STORAGE_KEY =
+  'archivio_scritturale_media_v1';
+export const LEGACY_ARCHIVIO_UNDO_KEY = 'archivio_scritturale_media_undo_v1';
+
+export const BIBBIA_TOPIC_PRESET_COLORS = [
+  { label: 'Ottanio', hex: '#0F766E' },
+  { label: 'Indaco', hex: '#4F46E5' },
+  { label: 'Ambra', hex: '#D97706' },
+  { label: 'Turchese', hex: '#0D9488' },
+  { label: 'Blu', hex: '#1E3A8A' },
+  { label: 'Smeraldo', hex: '#14532D' },
+  { label: 'Terracotta', hex: '#9A3412' },
+  { label: 'Ardesia', hex: '#475569' },
+];
 
 const ITALIAN_MONTHS: Record<string, number> = {
   gennaio: 1,
@@ -56,6 +71,14 @@ export function isValidMediaUrl(value: string): boolean {
   } catch {
     return false;
   }
+}
+
+export function normalizeBibbiaSearchText(value: string): string {
+  return value
+    .trim()
+    .toLowerCase()
+    .replace(/\bapocalisse\b/g, 'rivelazione')
+    .replace(/\bap\b/g, 'ri');
 }
 
 export function extractSourceYear(sourceDate?: string): number | null {
@@ -156,6 +179,33 @@ export function sortLinksChronologically(
     .map(({ item }) => item);
 }
 
+function normalizeTopicTags(rawTags: unknown): BibbiaTopicTag[] {
+  if (!Array.isArray(rawTags)) return [];
+  const cleaned: BibbiaTopicTag[] = [];
+  const seen = new Set<string>();
+  for (let i = 0; i < rawTags.length; i++) {
+    const t = rawTags[i] as Partial<BibbiaTopicTag> | null;
+    if (!t || typeof t.label !== 'string') continue;
+    const label = t.label.trim();
+    if (!label) continue;
+    const key = label.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    cleaned.push({
+      id:
+        typeof t.id === 'string' && t.id.trim()
+          ? t.id.trim()
+          : `bm-tag-${Date.now()}-${i}`,
+      label,
+      color:
+        typeof t.color === 'string' && t.color.trim()
+          ? t.color.trim()
+          : '#0F766E',
+    });
+  }
+  return cleaned;
+}
+
 export function normalizeBibbiaMediaEntry(
   raw: BibbiaMediaEntry
 ): BibbiaMediaEntry {
@@ -177,7 +227,7 @@ export function normalizeBibbiaMediaEntry(
       : undefined;
 
   const cleanedLinks: BibbiaMediaLinkItem[] = sortLinksChronologically(
-    raw.links
+    (raw.links ?? [])
       .filter((l) => l && typeof l.url === 'string' && l.url.trim().length > 0)
       .map((l, idx) => ({
         id:
@@ -219,10 +269,17 @@ export function normalizeBibbiaMediaEntry(
       safeStart,
       safeEnd
     ),
+    entryTitle: sanitizeOptionalString(raw.entryTitle),
+    sourceDate: sanitizeOptionalString(raw.sourceDate),
+    publicationRef: sanitizeOptionalString(raw.publicationRef),
+    duration: sanitizeOptionalString(raw.duration),
+    speaker: sanitizeOptionalString(raw.speaker),
+    topicTags: normalizeTopicTags(raw.topicTags),
     linkedVerses: sanitizeOptionalString(raw.linkedVerses),
     mainTheme: sanitizeOptionalString(raw.mainTheme),
     keywords: sanitizeOptionalString(raw.keywords),
-    personalNotes: sanitizeOptionalString(raw.personalNotes),
+    personalNotes:
+      typeof raw.personalNotes === 'string' ? raw.personalNotes : undefined,
     links: cleanedLinks,
     createdAt: sanitizeOptionalString(raw.createdAt) ?? nowIso,
     updatedAt: sanitizeOptionalString(raw.updatedAt) ?? nowIso,
@@ -259,19 +316,29 @@ export interface BibbiaMediaFilterOptions {
   verseQuery: string;
   searchQuery: string;
   resourceType: BibbiaMediaFilterType;
+  topicTag?: string | 'ALL';
+  onlyWithVideo?: boolean;
+  onlyWithNotes?: boolean;
   morningWorshipSince2000Only: boolean;
 }
 
-export function filterBibbiaMediaEntries(
+export interface BibbiaMediaMatchedEntry {
+  entry: BibbiaMediaEntry;
+  matchedLinkIds: Set<string>;
+}
+
+export function searchAndFilterBibbiaMediaEntries(
   entries: BibbiaMediaEntry[],
   options: BibbiaMediaFilterOptions
-): BibbiaMediaEntry[] {
-  const q = options.searchQuery.trim().toLowerCase();
+): BibbiaMediaMatchedEntry[] {
+  const rawQuery = options.searchQuery.trim();
+  const normalizedQuery = normalizeBibbiaSearchText(rawQuery);
+  const rawLower = rawQuery.toLowerCase();
   const verseNum = options.verseQuery.trim()
     ? Number(options.verseQuery.trim())
     : null;
 
-  const out: BibbiaMediaEntry[] = [];
+  const out: BibbiaMediaMatchedEntry[] = [];
 
   for (const entry of entries) {
     const book = BIBLE_BOOK_BY_INDEX.get(entry.bookIndex);
@@ -290,8 +357,19 @@ export function filterBibbiaMediaEntries(
         continue;
       }
     }
+    if (
+      options.topicTag &&
+      options.topicTag !== 'ALL' &&
+      !(entry.topicTags ?? []).some(
+        (t) => t.label.toLowerCase() === options.topicTag!.toLowerCase()
+      )
+    ) {
+      continue;
+    }
+    if (options.onlyWithNotes && !(entry.personalNotes ?? '').trim()) {
+      continue;
+    }
 
-    // Filter individual links if morningWorshipSince2000Only or type filter applies
     let visibleLinks = entry.links;
 
     if (options.morningWorshipSince2000Only) {
@@ -312,71 +390,353 @@ export function filterBibbiaMediaEntries(
       }
     }
 
-    if (visibleLinks.length === 0) {
+    if (options.onlyWithVideo && visibleLinks.length === 0) {
       continue;
     }
 
-    if (q) {
-      const entryHaystack = [
-        entry.referenceLabel,
-        entry.bookName,
-        book?.abbr ?? '',
+    // Exclude link-filtered entries if the user specifically asked for a link type or 2000+ filter and none remain
+    const linkFilterActive =
+      options.resourceType !== 'ALL' || options.morningWorshipSince2000Only;
+    if (linkFilterActive && visibleLinks.length === 0) {
+      continue;
+    }
+
+    const matchedLinkIds = new Set<string>();
+
+    if (normalizedQuery) {
+      const abbrRef = book
+        ? `${book.abbr.toLowerCase()} ${entry.chapter}:${entry.verseStart}`
+        : '';
+      const refHaystack = `${entry.referenceLabel.toLowerCase()} ${entry.bookName.toLowerCase()} ${abbrRef} ${
+        book?.abbr.toLowerCase() ?? ''
+      }`;
+      const matchedInReference =
+        refHaystack.includes(normalizedQuery) || refHaystack.includes(rawLower);
+
+      const entryFieldsHaystack = [
+        entry.entryTitle ?? '',
+        entry.sourceDate ?? '',
+        entry.publicationRef ?? '',
+        entry.duration ?? '',
+        entry.speaker ?? '',
         entry.linkedVerses ?? '',
         entry.mainTheme ?? '',
         entry.keywords ?? '',
         entry.personalNotes ?? '',
-        ...visibleLinks.flatMap((l) => [
-          l.title ?? '',
-          l.mainTheme ?? '',
-          l.keywords ?? '',
-          l.publicationRef ?? '',
-          l.speaker ?? '',
-          l.sourceDate ?? '',
-          l.duration ?? '',
-          l.url,
-        ]),
+        ...(entry.topicTags ?? []).map((t) => t.label),
       ]
         .join(' ')
         .toLowerCase();
 
-      if (!entryHaystack.includes(q)) {
+      const matchedInEntryFields =
+        entryFieldsHaystack.includes(normalizedQuery) ||
+        entryFieldsHaystack.includes(rawLower);
+
+      for (const link of visibleLinks) {
+        const linkHaystack = [
+          link.url,
+          link.title ?? '',
+          link.mainTheme ?? '',
+          link.keywords ?? '',
+          link.publicationRef ?? '',
+          link.speaker ?? '',
+          link.sourceDate ?? '',
+          link.duration ?? '',
+        ]
+          .join(' ')
+          .toLowerCase();
+        if (
+          linkHaystack.includes(rawLower) ||
+          linkHaystack.includes(normalizedQuery)
+        ) {
+          matchedLinkIds.add(link.id);
+        }
+      }
+
+      if (
+        !matchedInReference &&
+        !matchedInEntryFields &&
+        matchedLinkIds.size === 0
+      ) {
         continue;
       }
     }
 
     out.push({
-      ...entry,
-      links: visibleLinks,
+      entry: {
+        ...entry,
+        links: visibleLinks,
+      },
+      matchedLinkIds,
     });
   }
 
   return out;
 }
 
+export function filterBibbiaMediaEntries(
+  entries: BibbiaMediaEntry[],
+  options: BibbiaMediaFilterOptions
+): BibbiaMediaEntry[] {
+  return searchAndFilterBibbiaMediaEntries(entries, options).map(
+    (item) => item.entry
+  );
+}
+
+interface LegacyArchivioCardShape {
+  id?: unknown;
+  bookIndex?: unknown;
+  bookName?: unknown;
+  chapter?: unknown;
+  verseStart?: unknown;
+  verseEnd?: unknown;
+  videoLinks?: unknown;
+  topicTags?: unknown;
+  fullDate?: unknown;
+  title?: unknown;
+  mainTheme?: unknown;
+  keywords?: unknown;
+  publicationRef?: unknown;
+  duration?: unknown;
+  speaker?: unknown;
+  linkedVerses?: unknown;
+  personalNote?: unknown;
+  createdAt?: unknown;
+  updatedAt?: unknown;
+}
+
+export function convertLegacyArchivioCardToBibbiaMediaEntry(
+  rawCard: LegacyArchivioCardShape,
+  fallbackIdx = 0
+): BibbiaMediaEntry | null {
+  if (!rawCard || typeof rawCard !== 'object') return null;
+
+  const rawBookName =
+    typeof rawCard.bookName === 'string'
+      ? rawCard.bookName.trim().toLowerCase()
+      : '';
+  const bookSpec =
+    (typeof rawCard.bookIndex === 'number'
+      ? BIBLE_BOOK_BY_INDEX.get(rawCard.bookIndex)
+      : undefined) ??
+    (rawBookName
+      ? BIBLE_CANON_BOOKS.find(
+          (b) => b.name.toLowerCase() === rawBookName
+        )
+      : undefined);
+
+  if (!bookSpec) return null;
+  if (
+    typeof rawCard.chapter !== 'number' ||
+    !Number.isFinite(rawCard.chapter) ||
+    rawCard.chapter < 1 ||
+    typeof rawCard.verseStart !== 'number' ||
+    !Number.isFinite(rawCard.verseStart) ||
+    rawCard.verseStart < 1
+  ) {
+    return null;
+  }
+
+  const fullDate = sanitizeOptionalString(rawCard.fullDate);
+  const title = sanitizeOptionalString(rawCard.title);
+  const mainTheme = sanitizeOptionalString(rawCard.mainTheme);
+  const keywords = sanitizeOptionalString(rawCard.keywords);
+  const publicationRef = sanitizeOptionalString(rawCard.publicationRef);
+  const duration = sanitizeOptionalString(rawCard.duration);
+  const speaker = sanitizeOptionalString(rawCard.speaker);
+  const linkedVerses = sanitizeOptionalString(rawCard.linkedVerses);
+  const personalNote = sanitizeOptionalString(rawCard.personalNote);
+
+  const rawLinks = Array.isArray(rawCard.videoLinks) ? rawCard.videoLinks : [];
+  const links: BibbiaMediaLinkItem[] = [];
+
+  for (let i = 0; i < rawLinks.length; i++) {
+    const l = rawLinks[i] as { id?: unknown; url?: unknown; label?: unknown } | null;
+    if (!l || typeof l.url !== 'string' || !isValidMediaUrl(l.url)) continue;
+    const labelStr = sanitizeOptionalString(l.label);
+    const inferredType: BibbiaMediaLinkType =
+      labelStr && labelStr.toLowerCase().includes('adorazione')
+        ? 'adorazione_mattutina'
+        : 'video';
+    links.push({
+      id:
+        typeof l.id === 'string' && l.id.trim()
+          ? l.id.trim()
+          : `bm-mig-link-${fallbackIdx}-${i}-${Date.now()}`,
+      type: inferredType,
+      url: l.url.trim(),
+      title: labelStr ?? title,
+      sourceDate: fullDate,
+      mainTheme,
+      keywords,
+      publicationRef,
+      duration,
+      speaker,
+    });
+  }
+
+  return normalizeBibbiaMediaEntry({
+    id:
+      typeof rawCard.id === 'string' && rawCard.id.trim()
+        ? rawCard.id.trim()
+        : `bm-mig-card-${bookSpec.index}-${rawCard.chapter}-${rawCard.verseStart}-${fallbackIdx}`,
+    bookIndex: bookSpec.index,
+    bookName: bookSpec.name,
+    chapter: rawCard.chapter,
+    verseStart: rawCard.verseStart,
+    verseEnd:
+      typeof rawCard.verseEnd === 'number' ? rawCard.verseEnd : undefined,
+    referenceLabel: '',
+    entryTitle: title,
+    sourceDate: fullDate,
+    publicationRef,
+    duration,
+    speaker,
+    topicTags: normalizeTopicTags(rawCard.topicTags),
+    linkedVerses,
+    mainTheme,
+    keywords,
+    personalNotes: personalNote,
+    links,
+    createdAt: typeof rawCard.createdAt === 'string' ? rawCard.createdAt : '',
+    updatedAt: typeof rawCard.updatedAt === 'string' ? rawCard.updatedAt : '',
+  });
+}
+
+export function mergeEntriesNonDestructively(
+  baseEntries: BibbiaMediaEntry[],
+  incomingEntries: BibbiaMediaEntry[]
+): BibbiaMediaEntry[] {
+  const merged = baseEntries.map((e) => normalizeBibbiaMediaEntry(e));
+
+  for (const incomingRaw of incomingEntries) {
+    const incoming = normalizeBibbiaMediaEntry(incomingRaw);
+    const existingByIdIdx = merged.findIndex((e) => e.id === incoming.id);
+    if (existingByIdIdx !== -1) {
+      // Exact ID match -> merge missing links, tags, and fields non-destructively
+      const existing = merged[existingByIdIdx];
+      const existingUrls = new Set(existing.links.map((l) => l.url));
+      const newLinks = incoming.links.filter((l) => !existingUrls.has(l.url));
+      const tagMap = new Map<string, BibbiaTopicTag>();
+      for (const t of [...(existing.topicTags ?? []), ...(incoming.topicTags ?? [])]) {
+        const key = t.label.toLowerCase();
+        if (!tagMap.has(key)) tagMap.set(key, t);
+      }
+      const existingNote = (existing.personalNotes ?? '').trim();
+      const incomingNote = (incoming.personalNotes ?? '').trim();
+      const combinedNote =
+        existingNote && incomingNote && !existingNote.includes(incomingNote)
+          ? `${existingNote}\n${incomingNote}`
+          : existingNote || incomingNote || undefined;
+
+      merged[existingByIdIdx] = normalizeBibbiaMediaEntry({
+        ...existing,
+        entryTitle: existing.entryTitle ?? incoming.entryTitle,
+        sourceDate: existing.sourceDate ?? incoming.sourceDate,
+        publicationRef: existing.publicationRef ?? incoming.publicationRef,
+        duration: existing.duration ?? incoming.duration,
+        speaker: existing.speaker ?? incoming.speaker,
+        mainTheme: existing.mainTheme ?? incoming.mainTheme,
+        keywords: existing.keywords ?? incoming.keywords,
+        linkedVerses: existing.linkedVerses ?? incoming.linkedVerses,
+        personalNotes: combinedNote,
+        topicTags: Array.from(tagMap.values()),
+        links: [...existing.links, ...newLinks],
+      });
+      continue;
+    }
+
+    // Check if an identical signature already exists (same ref + same URLs + same note/title)
+    const incomingUrlsKey = incoming.links
+      .map((l) => l.url)
+      .sort()
+      .join('|');
+    const duplicateSignature = merged.some((e) => {
+      if (e.referenceLabel !== incoming.referenceLabel) return false;
+      const existingUrlsKey = e.links
+        .map((l) => l.url)
+        .sort()
+        .join('|');
+      return (
+        existingUrlsKey === incomingUrlsKey &&
+        (e.entryTitle ?? '') === (incoming.entryTitle ?? '') &&
+        (e.personalNotes ?? '') === (incoming.personalNotes ?? '')
+      );
+    });
+
+    if (!duplicateSignature) {
+      merged.push(incoming);
+    }
+  }
+
+  return sortEntriesCanonically(merged);
+}
+
 export function loadBibbiaMediaEntries(): {
   entries: BibbiaMediaEntry[];
   error: string | null;
+  migratedCount: number;
 } {
+  let primaryEntries: BibbiaMediaEntry[] = [];
+  let loadError: string | null = null;
+
   try {
     const raw = localStorage.getItem(BIBBIA_MEDIA_STORAGE_KEY);
-    if (!raw) {
-      return { entries: [], error: null };
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      const validation = validateImportedBibbiaMediaJson(parsed);
+      if (validation.ok) {
+        primaryEntries = validation.entries;
+      } else {
+        loadError = validation.error;
+      }
     }
-    const parsed = JSON.parse(raw);
-    const validation = validateImportedBibbiaMediaJson(parsed);
-    if (!validation.ok) {
-      return {
-        entries: [],
-        error: validation.error,
-      };
-    }
-    return { entries: validation.entries, error: null };
   } catch {
-    return {
-      entries: [],
-      error: 'Errore nella lettura locale dell’archivio Bibbia Media.',
-    };
+    loadError = 'Errore nella lettura locale dell’archivio Bibbia Media.';
   }
+
+  // Automatic non-destructive migration from legacy Archivio Media & Note key
+  let migratedCount = 0;
+  try {
+    const rawLegacy = localStorage.getItem(LEGACY_ARCHIVIO_MEDIA_STORAGE_KEY);
+    if (rawLegacy) {
+      const parsedLegacy = JSON.parse(rawLegacy);
+      const list = Array.isArray(parsedLegacy)
+        ? parsedLegacy
+        : parsedLegacy &&
+          typeof parsedLegacy === 'object' &&
+          Array.isArray((parsedLegacy as { cards?: unknown }).cards)
+        ? (parsedLegacy as { cards: unknown[] }).cards
+        : [];
+
+      const converted: BibbiaMediaEntry[] = [];
+      for (let i = 0; i < list.length; i++) {
+        const entry = convertLegacyArchivioCardToBibbiaMediaEntry(
+          list[i] as LegacyArchivioCardShape,
+          i
+        );
+        if (entry) converted.push(entry);
+      }
+
+      if (converted.length > 0) {
+        const merged = mergeEntriesNonDestructively(primaryEntries, converted);
+        const saveResult = saveBibbiaMediaEntries(merged);
+        if (saveResult.ok) {
+          primaryEntries = merged;
+          migratedCount = converted.length;
+          localStorage.removeItem(LEGACY_ARCHIVIO_MEDIA_STORAGE_KEY);
+          localStorage.removeItem(LEGACY_ARCHIVIO_UNDO_KEY);
+        }
+      } else {
+        localStorage.removeItem(LEGACY_ARCHIVIO_MEDIA_STORAGE_KEY);
+        localStorage.removeItem(LEGACY_ARCHIVIO_UNDO_KEY);
+      }
+    }
+  } catch {
+    // Ignore malformed legacy storage safely without losing primary entries
+  }
+
+  return { entries: primaryEntries, error: loadError, migratedCount };
 }
 
 export function saveBibbiaMediaEntries(entries: BibbiaMediaEntry[]): {
@@ -435,6 +795,32 @@ export function clearBibbiaMediaUndoSnapshot(): void {
 export function validateImportedBibbiaMediaJson(
   raw: unknown
 ): { ok: true; entries: BibbiaMediaEntry[] } | { ok: false; error: string } {
+  // Also allow importing legacy Archivio Media & Note backups ({ cards: [...] }) seamlessly
+  if (
+    raw &&
+    typeof raw === 'object' &&
+    !Array.isArray(raw) &&
+    Array.isArray((raw as { cards?: unknown }).cards) &&
+    !Array.isArray((raw as { entries?: unknown }).entries)
+  ) {
+    const cardsList = (raw as { cards: unknown[] }).cards;
+    const converted: BibbiaMediaEntry[] = [];
+    for (let i = 0; i < cardsList.length; i++) {
+      const entry = convertLegacyArchivioCardToBibbiaMediaEntry(
+        cardsList[i] as LegacyArchivioCardShape,
+        i
+      );
+      if (!entry) {
+        return {
+          ok: false,
+          error: `Scheda #${i + 1} non valida nel file JSON importato.`,
+        };
+      }
+      converted.push(entry);
+    }
+    return { ok: true, entries: sortEntriesCanonically(converted) };
+  }
+
   const candidateList = Array.isArray(raw)
     ? raw
     : raw &&
@@ -497,15 +883,16 @@ export function validateImportedBibbiaMediaJson(
       };
     }
 
-    if (!Array.isArray(obj.links) || obj.links.length === 0) {
+    if (obj.links !== undefined && !Array.isArray(obj.links)) {
       return {
         ok: false,
-        error: `Voce #${i + 1}: deve contenere almeno un link o contenuto media.`,
+        error: `Voce #${i + 1}: il campo "links" deve essere una lista.`,
       };
     }
 
-    for (let j = 0; j < obj.links.length; j++) {
-      const link = obj.links[j];
+    const linkList = obj.links ?? [];
+    for (let j = 0; j < linkList.length; j++) {
+      const link = linkList[j];
       if (
         !link ||
         typeof link !== 'object' ||
@@ -525,6 +912,23 @@ export function validateImportedBibbiaMediaJson(
       }
     }
 
+    const hasContent =
+      linkList.length > 0 ||
+      Boolean(
+        sanitizeOptionalString(obj.entryTitle) ||
+          sanitizeOptionalString(obj.mainTheme) ||
+          sanitizeOptionalString(obj.keywords) ||
+          sanitizeOptionalString(obj.personalNotes) ||
+          (Array.isArray(obj.topicTags) && obj.topicTags.length > 0)
+      );
+
+    if (!hasContent) {
+      return {
+        ok: false,
+        error: `Voce #${i + 1}: deve contenere almeno un link media, un argomento o una nota.`,
+      };
+    }
+
     normalized.push(
       normalizeBibbiaMediaEntry({
         id: typeof obj.id === 'string' ? obj.id : `bm-imp-${i}-${Date.now()}`,
@@ -540,11 +944,17 @@ export function validateImportedBibbiaMediaJson(
         verseStart: obj.verseStart,
         verseEnd: typeof obj.verseEnd === 'number' ? obj.verseEnd : undefined,
         referenceLabel: '',
+        entryTitle: obj.entryTitle,
+        sourceDate: obj.sourceDate,
+        publicationRef: obj.publicationRef,
+        duration: obj.duration,
+        speaker: obj.speaker,
+        topicTags: obj.topicTags,
         linkedVerses: obj.linkedVerses,
         mainTheme: obj.mainTheme,
         keywords: obj.keywords,
         personalNotes: obj.personalNotes,
-        links: obj.links,
+        links: linkList,
         createdAt: typeof obj.createdAt === 'string' ? obj.createdAt : '',
         updatedAt: typeof obj.updatedAt === 'string' ? obj.updatedAt : '',
       })

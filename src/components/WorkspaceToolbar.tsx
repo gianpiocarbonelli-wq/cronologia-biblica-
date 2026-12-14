@@ -3,6 +3,8 @@ import {
   ChevronDown,
   Columns3,
   ListTree,
+  Maximize2,
+  Minimize2,
   Moon,
   RotateCcw,
   Search,
@@ -12,6 +14,7 @@ import {
 } from 'lucide-react';
 import type { MacroEpoch, TagItem, ViewLayout } from '../types/timeline';
 import { MACRO_EPOCHS } from '../utils/chronology';
+import { EPOCH_THEME_MAP } from '../utils/themeTokens';
 
 interface TagSummary extends TagItem {
   count: number;
@@ -33,6 +36,8 @@ interface WorkspaceToolbarProps {
   onCollapseAll: () => void;
   importError: string | null;
   onClearImportError: () => void;
+  isDesktopExpanded?: boolean;
+  onToggleDesktopExpanded?: () => void;
 }
 
 export function WorkspaceToolbar({
@@ -51,6 +56,8 @@ export function WorkspaceToolbar({
   onCollapseAll,
   importError,
   onClearImportError,
+  isDesktopExpanded = false,
+  onToggleDesktopExpanded,
 }: WorkspaceToolbarProps) {
   const [filtersOpen, setFiltersOpen] = useState(false);
 
@@ -67,7 +74,11 @@ export function WorkspaceToolbar({
       aria-label="Strumenti di ricerca e filtri"
       className="border-b border-[#E5DFD3] bg-[#FFFFFF] dark:border-[#2A313C] dark:bg-[#161B22]"
     >
-      <div className="mx-auto max-w-[1480px] space-y-2 px-3 py-2.5 sm:px-6 lg:px-8 lg:py-2">
+      <div
+        className={`mx-auto max-w-[1480px] space-y-2 px-3 py-2.5 sm:px-6 lg:max-w-none lg:w-full lg:px-6 xl:px-8 ${
+          isDesktopExpanded ? 'lg:py-1.5' : 'lg:py-2'
+        }`}
+      >
         {/* Single Row: Search + Vertical/Horizontal + Theme Icon + Collapsible Filter Drawer Toggle */}
         <div className="flex flex-wrap sm:flex-nowrap items-center gap-2">
           <div className="relative min-w-[180px] flex-1">
@@ -186,6 +197,32 @@ export function WorkspaceToolbar({
                   aria-hidden="true"
                 />
               </button>
+
+              {onToggleDesktopExpanded && (
+                <button
+                  type="button"
+                  onClick={onToggleDesktopExpanded}
+                  aria-pressed={isDesktopExpanded}
+                  data-testid="desktop-expand-toolbar-btn"
+                  title={
+                    isDesktopExpanded
+                      ? 'Ripristina vista normale'
+                      : 'Espandi la linea cronologica su tutto lo schermo'
+                  }
+                  className={`hidden lg:inline-flex min-h-[38px] items-center gap-1.5 rounded-md border px-3 py-1.5 text-xs font-semibold transition-all duration-200 whitespace-nowrap shrink-0 cursor-pointer ${
+                    isDesktopExpanded
+                      ? 'border-[#1E3A8A]/55 bg-[#1E3A8A]/10 text-[#1E3A8A] shadow-xs dark:border-[#D97706]/55 dark:bg-[#D97706]/15 dark:text-[#FCD34D]'
+                      : 'border-[#E5DFD3] bg-[#FBF9F5] text-[#1C1917] hover:bg-[#F2EEE6] dark:border-[#2A313C] dark:bg-[#0D1117] dark:text-[#F3F0E8] dark:hover:bg-[#212834]'
+                  }`}
+                >
+                  {isDesktopExpanded ? (
+                    <Minimize2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  ) : (
+                    <Maximize2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  )}
+                  <span>{isDesktopExpanded ? 'Vista Normale' : 'Espandi Vista'}</span>
+                </button>
+              )}
             </div>
           </div>
         </div>
@@ -229,29 +266,35 @@ export function WorkspaceToolbar({
                   type="button"
                   onClick={() => onSelectMacroEpoch('ALL')}
                   aria-pressed={selectedMacroEpoch === 'ALL'}
-                  className={`min-h-[32px] rounded-md px-2.5 py-1 text-xs font-medium transition-all duration-200 hover:scale-[1.04] active:scale-[0.97] whitespace-nowrap shrink-0 cursor-pointer ${
+                  className={`min-h-[32px] rounded-full border px-3 py-1 text-xs font-medium transition-all duration-200 ease-out hover:-translate-y-0.5 active:scale-[0.98] whitespace-nowrap shrink-0 cursor-pointer ${
                     selectedMacroEpoch === 'ALL'
-                      ? 'bg-[#1E3A8A] text-white shadow-md ring-2 ring-[#1E3A8A]/25 dark:bg-[#D97706] dark:text-[#0D1117] dark:ring-[#F59E0B]/35'
-                      : 'border border-[#E5DFD3] bg-[#FFFFFF] text-[#44403C] hover:border-[#B45309] dark:border-[#2A313C] dark:bg-[#161B22] dark:text-[#CBD5E1] dark:hover:border-[#D97706]'
+                      ? 'border-[#1C1917]/75 bg-[#1C1917]/8 text-[#1C1917] shadow-xs dark:border-[#F3F0E8]/60 dark:bg-[#F3F0E8]/12 dark:text-[#F3F0E8]'
+                      : 'border-[#E5DFD3] bg-[#FFFFFF]/90 text-[#44403C] hover:border-[#9CA3AF] dark:border-[#2A313C] dark:bg-[#161B22] dark:text-[#CBD5E1] dark:hover:border-[#4B5563]'
                   }`}
                 >
                   Tutte
                 </button>
                 {MACRO_EPOCHS.map((epoch) => {
                   const active = selectedMacroEpoch === epoch;
+                  const epochTheme = EPOCH_THEME_MAP[epoch];
                   return (
                     <button
                       key={epoch}
                       type="button"
                       onClick={() => onSelectMacroEpoch(epoch)}
                       aria-pressed={active}
-                      className={`min-h-[32px] rounded-md px-2.5 py-1 text-xs font-medium transition-all duration-200 hover:scale-[1.04] active:scale-[0.97] whitespace-nowrap shrink-0 cursor-pointer ${
+                      className={`inline-flex min-h-[32px] items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition-all duration-200 ease-out hover:-translate-y-0.5 active:scale-[0.98] whitespace-nowrap shrink-0 cursor-pointer ${
                         active
-                          ? 'bg-[#1E3A8A] text-white shadow-md ring-2 ring-[#1E3A8A]/25 dark:bg-[#D97706] dark:text-[#0D1117] dark:ring-[#F59E0B]/35'
-                          : 'border border-[#E5DFD3] bg-[#FFFFFF] text-[#44403C] hover:border-[#B45309] dark:border-[#2A313C] dark:bg-[#161B22] dark:text-[#CBD5E1] dark:hover:border-[#D97706]'
+                          ? epochTheme.activeFilterClass
+                          : `border-[#E5DFD3] bg-[#FFFFFF]/90 text-[#44403C] dark:border-[#2A313C] dark:bg-[#161B22] dark:text-[#CBD5E1] ${epochTheme.idleFilterHoverClass}`
                       }`}
                     >
-                      {epoch}
+                      <span
+                        className="h-1.5 w-1.5 shrink-0 rounded-full"
+                        style={{ backgroundColor: epochTheme.dotHex }}
+                        aria-hidden="true"
+                      />
+                      <span>{epoch}</span>
                     </button>
                   );
                 })}
@@ -284,10 +327,10 @@ export function WorkspaceToolbar({
                 type="button"
                 onClick={() => onSelectTag('ALL')}
                 aria-pressed={selectedTag === 'ALL'}
-                className={`min-h-[30px] rounded-md px-2.5 py-1 text-xs font-medium transition-all duration-200 hover:scale-[1.04] active:scale-[0.97] whitespace-nowrap shrink-0 cursor-pointer ${
+                className={`min-h-[30px] rounded-full border px-3 py-1 text-xs font-medium transition-all duration-200 ease-out hover:-translate-y-0.5 active:scale-[0.98] whitespace-nowrap shrink-0 cursor-pointer ${
                   selectedTag === 'ALL'
-                    ? 'bg-[#1C1917] text-white shadow-md ring-2 ring-[#1C1917]/20 dark:bg-[#F3F0E8] dark:text-[#0D1117] dark:ring-[#F3F0E8]/25'
-                    : 'border border-[#E5DFD3] bg-[#FFFFFF] text-[#57534E] hover:text-[#1C1917] dark:border-[#2A313C] dark:bg-[#161B22] dark:text-[#9CA3AF] dark:hover:text-[#F3F0E8]'
+                    ? 'border-[#1C1917]/75 bg-[#1C1917]/8 text-[#1C1917] shadow-xs dark:border-[#F3F0E8]/60 dark:bg-[#F3F0E8]/12 dark:text-[#F3F0E8]'
+                    : 'border-[#E5DFD3] bg-[#FFFFFF]/90 text-[#57534E] hover:text-[#1C1917] dark:border-[#2A313C] dark:bg-[#161B22] dark:text-[#9CA3AF] dark:hover:text-[#F3F0E8]'
                 }`}
               >
                 Tutte
@@ -300,17 +343,15 @@ export function WorkspaceToolbar({
                     type="button"
                     onClick={() => onSelectTag(active ? 'ALL' : tag.label)}
                     aria-pressed={active}
-                    style={{ animationDelay: `${Math.min(idx * 18, 180)}ms` }}
-                    className={`animate-tag-pop inline-flex min-h-[30px] items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs font-medium transition-all duration-200 hover:scale-[1.04] active:scale-[0.97] whitespace-nowrap shrink-0 cursor-pointer ${
+                    style={{ animationDelay: `${Math.min(idx * 16, 160)}ms` }}
+                    className={`animate-tag-pop inline-flex min-h-[30px] items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium transition-all duration-200 ease-out hover:-translate-y-0.5 active:scale-[0.98] whitespace-nowrap shrink-0 cursor-pointer ${
                       active
-                        ? 'border-[#1E3A8A] bg-[#1E3A8A]/10 text-[#1E3A8A] shadow-md ring-2 ring-[#1E3A8A]/25 dark:border-[#FBBF24] dark:bg-[#FBBF24]/15 dark:text-[#FCD34D] dark:ring-[#FBBF24]/30'
-                        : 'border-[#E5DFD3] bg-[#FFFFFF] text-[#44403C] hover:border-[#9CA3AF] hover:bg-[#F7F4EE] dark:border-[#2A313C] dark:bg-[#161B22] dark:text-[#CBD5E1] dark:hover:border-[#4B5563] dark:hover:bg-[#212834]'
+                        ? 'border-[#1E3A8A]/55 bg-[#1E3A8A]/10 text-[#1E3A8A] shadow-xs dark:border-[#FBBF24]/55 dark:bg-[#FBBF24]/12 dark:text-[#FCD34D]'
+                        : 'border-[#E5DFD3]/90 bg-[#FFFFFF]/80 text-[#44403C] hover:border-[#9CA3AF] hover:bg-[#F7F4EE] dark:border-[#2A313C] dark:bg-[#161B22]/90 dark:text-[#CBD5E1] dark:hover:border-[#4B5563] dark:hover:bg-[#212834]'
                     }`}
                   >
                     <span
-                      className={`h-2 w-2 shrink-0 rounded-full ${
-                        active ? 'animate-pulse ring-2 ring-current/30' : ''
-                      }`}
+                      className="h-1.5 w-1.5 shrink-0 rounded-full"
                       style={{ backgroundColor: tag.color }}
                       aria-hidden="true"
                     />

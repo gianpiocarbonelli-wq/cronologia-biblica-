@@ -12,6 +12,8 @@ import {
   ChevronLeft,
   ChevronRight,
   ChevronUp,
+  Maximize2,
+  Minimize2,
   Pencil,
   Trash2,
   ZoomIn,
@@ -25,7 +27,7 @@ import {
   computeHorizontalChartLayout,
   type ChartZoomLevel,
 } from '../utils/horizontalChartLayout';
-import { CARD_COLOR_MAP } from '../utils/themeTokens';
+import { CARD_COLOR_MAP, EPOCH_THEME_MAP } from '../utils/themeTokens';
 import { ErrorBoundary } from './ErrorBoundary';
 import { ResponsiveDrawerSheet } from './ResponsiveDrawerSheet';
 import { TimelineEventDetails } from './TimelineEventDetails';
@@ -45,6 +47,8 @@ interface HorizontalTimelineProps {
   ) => void;
   onSelectTagFilter: (tagLabel: string) => void;
   selectedTag: string | 'ALL';
+  isDesktopExpanded?: boolean;
+  onToggleDesktopExpanded?: () => void;
 }
 
 const DRAG_IGNORE_SELECTOR =
@@ -96,6 +100,8 @@ export function HorizontalTimeline({
   onUpdateEventFields,
   onSelectTagFilter,
   selectedTag,
+  isDesktopExpanded = false,
+  onToggleDesktopExpanded,
 }: HorizontalTimelineProps) {
   const trackRef = useRef<HTMLDivElement | null>(null);
   const quickJumpNavRef = useRef<HTMLElement | null>(null);
@@ -413,6 +419,32 @@ export function HorizontalTimeline({
                 <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
               </button>
             </div>
+
+            {onToggleDesktopExpanded && (
+              <button
+                type="button"
+                onClick={onToggleDesktopExpanded}
+                aria-pressed={isDesktopExpanded}
+                data-testid="desktop-expand-timeline-btn"
+                title={
+                  isDesktopExpanded
+                    ? 'Ripristina vista normale'
+                    : 'Espandi vista su PC'
+                }
+                className={`hidden lg:inline-flex min-h-[32px] items-center gap-1.5 rounded-md border px-2.5 py-1 text-[11px] font-semibold transition-all duration-150 whitespace-nowrap shrink-0 cursor-pointer ${
+                  isDesktopExpanded
+                    ? 'border-[#1E3A8A]/55 bg-[#1E3A8A]/10 text-[#1E3A8A] dark:border-[#D97706]/55 dark:bg-[#D97706]/15 dark:text-[#FCD34D]'
+                    : 'border-[#E5DFD3] bg-[#FBF9F5] text-[#44403C] hover:bg-[#F2EEE6] dark:border-[#2A313C] dark:bg-[#0D1117] dark:text-[#CBD5E1] dark:hover:bg-[#212834]'
+                }`}
+              >
+                {isDesktopExpanded ? (
+                  <Minimize2 className="h-3 w-3 shrink-0" aria-hidden="true" />
+                ) : (
+                  <Maximize2 className="h-3 w-3 shrink-0" aria-hidden="true" />
+                )}
+                <span>{isDesktopExpanded ? 'Vista Normale' : 'Espandi Vista'}</span>
+              </button>
+            )}
           </div>
         </div>
 
@@ -435,16 +467,16 @@ export function HorizontalTimeline({
                 onClick={() => handleSelectAndScroll(ev.id)}
                 aria-current={isSelected ? 'step' : undefined}
                 title={`${ev.displayDate} — ${ev.title}`}
-                className={`inline-flex min-h-[30px] shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-medium transition-all duration-200 hover:scale-[1.03] active:scale-[0.97] whitespace-nowrap cursor-pointer ${
+                className={`inline-flex min-h-[30px] shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-medium transition-all duration-200 ease-out hover:-translate-y-0.5 active:scale-[0.98] whitespace-nowrap cursor-pointer ${
                   isSelected
-                    ? 'border-[#1E3A8A] bg-[#1E3A8A] text-white shadow-sm dark:border-[#D97706] dark:bg-[#D97706] dark:text-[#0D1117]'
-                    : 'border-[#E5DFD3] bg-[#FBF9F5] text-[#44403C] hover:bg-[#F2EEE6] dark:border-[#2A313C] dark:bg-[#0D1117] dark:text-[#CBD5E1] dark:hover:bg-[#212834]'
+                    ? 'border-[#1E3A8A]/75 bg-[#1E3A8A] text-white shadow-xs dark:border-[#D97706]/80 dark:bg-[#D97706] dark:text-[#0D1117]'
+                    : 'border-[#E5DFD3] bg-[#FBF9F5] text-[#44403C] hover:border-[#9CA3AF] hover:bg-[#F2EEE6] dark:border-[#2A313C] dark:bg-[#0D1117] dark:text-[#CBD5E1] dark:hover:bg-[#212834]'
                 }`}
               >
                 <span
                   aria-hidden="true"
-                  className={`h-2 w-2 shrink-0 rounded-full ${
-                    isSelected ? 'animate-pulse' : ''
+                  className={`h-1.5 w-1.5 shrink-0 rounded-full ${
+                    isSelected ? 'ring-2 ring-white/50 dark:ring-[#0D1117]/50' : ''
                   }`}
                   style={{
                     backgroundColor: isSelected ? 'currentColor' : palette.hex,
@@ -488,7 +520,11 @@ export function HorizontalTimeline({
           onMouseDown={handleTrackMouseDown}
           onKeyDown={handleTrackKeyDown}
           data-testid="timeline-horizontal-container"
-          className={`timeline-scroll relative overflow-x-auto lg:min-h-[460px] xl:min-h-[500px] lg:max-h-[68vh] lg:overflow-y-auto touch-pan-x touch-pan-y overscroll-x-contain focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1E3A8A]/40 dark:focus-visible:ring-[#D97706]/50 ${
+          className={`timeline-scroll relative overflow-x-auto lg:overflow-y-auto touch-pan-x touch-pan-y overscroll-x-contain focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1E3A8A]/40 dark:focus-visible:ring-[#D97706]/50 ${
+            isDesktopExpanded
+              ? 'lg:h-[calc(100vh-195px)] lg:min-h-[600px]'
+              : 'lg:h-[calc(100vh-270px)] lg:min-h-[540px]'
+          } ${
             isDragging ? 'cursor-grabbing select-none' : 'cursor-grab'
           }`}
         >
@@ -501,25 +537,27 @@ export function HorizontalTimeline({
               aria-label="Fasce temporali dei periodi"
               className="relative h-10 border-b border-[#E5DFD3] bg-[#F7F4EE] dark:border-[#2A313C] dark:bg-[#11161F]"
             >
-              {chartLayout.bands.map((band, bIdx) => {
+              {chartLayout.bands.map((band) => {
                 const bandWidth = Math.max(120, band.endX - band.startX);
                 const showDates = bandWidth >= 280;
+                const epochTheme = EPOCH_THEME_MAP[band.macroEpoch];
                 return (
                   <div
                     key={`top-band-${band.macroEpoch}`}
                     title={`${band.macroEpoch} (${band.dateRangeLabel})`}
-                    className={`absolute top-1.5 bottom-1.5 flex items-center justify-between gap-2 overflow-hidden rounded border px-2.5 text-[11px] ${
-                      bIdx % 2 === 0
-                        ? 'border-[#D6CEBE] bg-[#FFFFFF]/95 text-[#1C1917] dark:border-[#2A313C] dark:bg-[#161B22] dark:text-[#F3F0E8]'
-                        : 'border-[#D6CEBE] bg-[#EFE9DC]/85 text-[#1C1917] dark:border-[#2A313C] dark:bg-[#1B222D] dark:text-[#F3F0E8]'
-                    }`}
+                    className={`absolute top-1.5 bottom-1.5 flex items-center justify-between gap-2 overflow-hidden rounded border px-2.5 text-[11px] shadow-2xs ${epochTheme.bandSurfaceClass} ${epochTheme.topHairlineClass}`}
                     style={{
                       left: `${band.startX}px`,
                       width: `${bandWidth}px`,
                     }}
                   >
-                    <span className="truncate font-semibold">
-                      {band.macroEpoch}
+                    <span className="inline-flex min-w-0 items-center gap-1.5 font-semibold">
+                      <span
+                        className="h-1.5 w-1.5 shrink-0 rounded-full"
+                        style={{ backgroundColor: epochTheme.dotHex }}
+                        aria-hidden="true"
+                      />
+                      <span className="truncate">{band.macroEpoch}</span>
                     </span>
                     {showDates && (
                       <span className="shrink-0 font-mono text-[10px] tabular-nums text-[#57534E] dark:text-[#9CA3AF]">
@@ -590,9 +628,9 @@ export function HorizontalTimeline({
                       left: `${node.x}px`,
                       backgroundColor: palette.hex,
                     }}
-                    className={`absolute bottom-4 md:bottom-5 -translate-x-1/2 translate-y-1/2 rounded-full border-2 border-white transition-all duration-200 cursor-pointer dark:border-[#0D1117] ${
+                    className={`absolute bottom-4 md:bottom-5 -translate-x-1/2 translate-y-1/2 rounded-full border-2 border-white transition-all duration-200 ease-out cursor-pointer dark:border-[#0D1117] ${
                       node.isSelected
-                        ? 'z-20 h-5 w-5 ring-4 ring-[#1E3A8A]/35 shadow-[0_0_12px_rgba(30,58,138,0.45)] dark:ring-[#F59E0B]/45 dark:shadow-[0_0_12px_rgba(245,158,11,0.55)]'
+                        ? 'z-20 h-5 w-5 ring-4 ring-[#1E3A8A]/25 shadow-sm dark:ring-[#F59E0B]/30'
                         : 'z-10 h-3.5 w-3.5 hover:scale-125 shadow-xs'
                     }`}
                   >
@@ -652,27 +690,29 @@ export function HorizontalTimeline({
               </div>
 
               {/* Parallel Horizontal Epoch Tracks */}
-              {chartLayout.bands.map((band, bIdx) => {
+              {chartLayout.bands.map((band) => {
                 const trackHeight =
                   BAND_HEADER_HEIGHT +
                   band.subLaneCount * SUB_LANE_HEIGHT +
                   BAND_BOTTOM_PAD;
+                const epochTheme = EPOCH_THEME_MAP[band.macroEpoch];
 
                 return (
                   <div
                     key={`row-${band.macroEpoch}`}
                     data-testid={`chart-band-${band.macroEpoch}`}
-                    className={`relative border-b border-[#E5DFD3] last:border-b-0 dark:border-[#2A313C] ${
-                      bIdx % 2 === 1
-                        ? 'bg-[#FBF9F5]/65 dark:bg-[#0D1117]/40'
-                        : 'bg-transparent'
-                    }`}
+                    className={`relative border-b border-[#E5DFD3] last:border-b-0 dark:border-[#2A313C] ${epochTheme.rowWashClass}`}
                     style={{ height: `${trackHeight}px` }}
                   >
                     {/* Sticky Row Band Label */}
                     <div className="pointer-events-none sticky left-2 z-20 inline-flex items-center gap-2 pt-1.5">
-                      <span className="rounded border border-[#E5DFD3] bg-[#FFFFFF]/95 px-2 py-0.5 text-[11px] font-semibold text-[#1C1917] shadow-2xs dark:border-[#2A313C] dark:bg-[#161B22]/95 dark:text-[#F3F0E8]">
-                        {band.macroEpoch}
+                      <span className="inline-flex items-center gap-1.5 rounded-full border border-[#E5DFD3] bg-[#FFFFFF]/95 px-2.5 py-0.5 text-[11px] font-semibold text-[#1C1917] shadow-2xs dark:border-[#2A313C] dark:bg-[#161B22]/95 dark:text-[#F3F0E8]">
+                        <span
+                          className="h-1.5 w-1.5 shrink-0 rounded-full"
+                          style={{ backgroundColor: epochTheme.dotHex }}
+                          aria-hidden="true"
+                        />
+                        <span>{band.macroEpoch}</span>
                       </span>
                       <span className="font-mono text-[10px] font-medium text-[#78716C] dark:text-[#9CA3AF]">
                         ({band.items.length})
@@ -775,25 +815,19 @@ export function HorizontalTimeline({
                             </div>
                           )}
 
-                          {/* Compact Event Card with High-Contrast Date Badge + 2-Line Title + Animated Tags */}
+                          {/* Compact Event Card with High-Contrast Date Badge + 2-Line Title + Refined Tags */}
                           <div
-                            className={`rounded-md border px-2.5 py-2 transition-all duration-200 ${
+                            className={`rounded-md border border-t-2 px-2.5 py-2 transition-all duration-200 ease-out hover:-translate-y-0.5 ${
                               item.isDated
-                                ? 'border-[#E5DFD3] bg-[#FFFFFF] hover:border-[#9CA3AF] dark:border-[#2A313C] dark:bg-[#161B22] dark:hover:border-[#4B5563]'
-                                : 'border-dashed border-[#C8BFA9] bg-[#FBF9F5] hover:border-[#78716C] dark:border-[#374151] dark:bg-[#0D1117] dark:hover:border-[#6B7280]'
+                                ? `border-[#E5DFD3] bg-[#FFFFFF] hover:border-[#9CA3AF] dark:border-[#2A313C] dark:bg-[#161B22] dark:hover:border-[#4B5563] ${palette.topAccentClass}`
+                                : 'border-dashed border-[#C8BFA9] border-t-[#78716C] bg-[#FBF9F5] hover:border-[#78716C] dark:border-[#374151] dark:border-t-[#9CA3AF] dark:bg-[#0D1117] dark:hover:border-[#6B7280]'
                             } ${
                               isOpen
-                                ? 'ring-2 ring-[#1E3A8A] border-[#1E3A8A] shadow-md dark:ring-[#D97706] dark:border-[#D97706]'
+                                ? 'ring-2 ring-[#1E3A8A]/70 border-[#1E3A8A] shadow-md dark:ring-[#D97706]/70 dark:border-[#D97706]'
                                 : isSelected
-                                ? 'ring-2 ring-[#1E3A8A]/45 border-[#1E3A8A]/60 shadow-sm dark:ring-[#D97706]/50 dark:border-[#D97706]/60'
-                                : 'shadow-2xs hover:shadow-xs'
+                                ? 'ring-2 ring-[#1E3A8A]/35 border-[#1E3A8A]/55 shadow-sm dark:ring-[#D97706]/40 dark:border-[#D97706]/55'
+                                : 'shadow-2xs hover:shadow-sm'
                             }`}
-                            style={{
-                              borderLeftWidth: '3px',
-                              borderLeftColor: item.isDated
-                                ? palette.hex
-                                : '#78716C',
-                            }}
                           >
                             <button
                               type="button"
@@ -845,17 +879,15 @@ export function HorizontalTimeline({
                                         onSelectTagFilter(tag.label);
                                       }}
                                       title={`Filtra per etichetta "${tag.label}"`}
-                                      className={`animate-tag-pop inline-flex min-w-0 max-w-[116px] lg:max-w-[144px] items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-medium transition-all duration-200 hover:scale-[1.04] active:scale-[0.97] cursor-pointer ${
+                                      className={`animate-tag-pop inline-flex min-w-0 max-w-[116px] lg:max-w-[144px] items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-medium transition-all duration-200 ease-out hover:-translate-y-0.5 active:scale-[0.98] cursor-pointer ${
                                         isTagActive
-                                          ? 'border-[#1E3A8A] bg-[#1E3A8A]/12 text-[#1E3A8A] shadow-xs dark:border-[#FBBF24] dark:bg-[#FBBF24]/15 dark:text-[#FCD34D]'
-                                          : 'border-[#E5DFD3] bg-[#FBF9F5] text-[#57534E] hover:border-[#9CA3AF] dark:border-[#2A313C] dark:bg-[#0D1117] dark:text-[#CBD5E1]'
+                                          ? 'border-[#1E3A8A]/55 bg-[#1E3A8A]/10 text-[#1E3A8A] shadow-xs dark:border-[#FBBF24]/55 dark:bg-[#FBBF24]/12 dark:text-[#FCD34D]'
+                                          : 'border-[#E5DFD3]/90 bg-[#FBF9F5]/85 text-[#57534E] hover:border-[#9CA3AF] dark:border-[#2A313C] dark:bg-[#0D1117]/85 dark:text-[#CBD5E1]'
                                       }`}
                                     >
                                       <span
                                         aria-hidden="true"
-                                        className={`h-1.5 w-1.5 shrink-0 rounded-full ${
-                                          isTagActive ? 'animate-pulse' : ''
-                                        }`}
+                                        className="h-1.5 w-1.5 shrink-0 rounded-full"
                                         style={{ backgroundColor: tag.color }}
                                       />
                                       <span className="truncate">{tag.label}</span>

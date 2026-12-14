@@ -16,6 +16,12 @@ export type BibbiaMediaFilterType =
   | 'video'
   | 'multi_link';
 
+export interface BibbiaTopicTag {
+  id: string;
+  label: string;
+  color: string;
+}
+
 export interface BibbiaMediaLinkItem {
   id: string;
   type: BibbiaMediaLinkType;
@@ -37,6 +43,12 @@ export interface BibbiaMediaEntry {
   verseStart: number;
   verseEnd?: number;
   referenceLabel: string;
+  entryTitle?: string;
+  sourceDate?: string;
+  publicationRef?: string;
+  duration?: string;
+  speaker?: string;
+  topicTags?: BibbiaTopicTag[];
   linkedVerses?: string;
   mainTheme?: string;
   keywords?: string;

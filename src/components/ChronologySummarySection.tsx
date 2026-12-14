@@ -7,9 +7,9 @@ export function ChronologySummarySection() {
   return (
     <section
       id="computo"
-      className="border-t border-[#E5DFD3] bg-[#F7F4EE] dark:border-[#2A313C] dark:bg-[#11161F]"
+      className="border-t border-[#E5DFD3] bg-gradient-to-b from-[#FBF9F5] to-[#F3EDE0] dark:border-[#2A313C] dark:from-[#0D1117] dark:to-[#131A24]"
     >
-      <div className="mx-auto max-w-[1480px] px-4 py-12 sm:px-6 lg:px-8">
+      <div className="mx-auto max-w-[1480px] px-4 py-12 sm:px-6 lg:max-w-none lg:w-full lg:px-6 xl:px-8">
         <div className="grid grid-cols-1 gap-8 lg:grid-cols-12 lg:items-stretch">
           <figure className="min-w-0 lg:col-span-5 flex flex-col">
             <div className="relative flex-1 overflow-hidden rounded-lg border border-[#E5DFD3] dark:border-[#2A313C] bg-[#EBE6DF] dark:bg-[#161B22] min-h-[220px]">

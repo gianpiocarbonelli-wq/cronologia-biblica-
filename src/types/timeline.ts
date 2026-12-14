@@ -82,8 +82,7 @@ export type ActiveMode =
   | 'parallel'
   | 'quiz'
   | 'print'
-  | 'media'
-  | 'archive';
+  | 'media';
 
 export interface AppPreferences {
   theme: 'light' | 'dark';

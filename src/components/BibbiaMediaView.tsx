@@ -1,13 +1,16 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
-  BookOpen,
+  BookmarkCheck,
   Calendar,
   Check,
   Copy,
   Download,
   ExternalLink,
+  FileText,
+  Film,
   Filter,
   Link2,
+  NotebookPen,
   Pencil,
   Plus,
   RotateCcw,
@@ -28,16 +31,17 @@ import type {
   BibbiaMediaEntry,
   BibbiaMediaFilterType,
   BibbiaMediaLinkType,
+  BibbiaTopicTag,
   BibleTestament,
 } from '../types/bibbiaMedia';
 import {
   clearBibbiaMediaUndoSnapshot,
   extractSourceYear,
-  filterBibbiaMediaEntries,
   loadBibbiaMediaEntries,
   loadBibbiaMediaUndoSnapshot,
   saveBibbiaMediaEntries,
   saveBibbiaMediaUndoSnapshot,
+  searchAndFilterBibbiaMediaEntries,
   sortEntriesCanonically,
   validateImportedBibbiaMediaJson,
 } from '../utils/bibbiaMediaStorage';
@@ -46,46 +50,69 @@ import { ConfirmDialog } from './ConfirmDialog';
 
 interface BibbiaMediaViewProps {
   externalOpenAddSignal?: number;
+  isDesktopExpanded?: boolean;
 }
 
 const LINK_TYPE_META: Record<
   BibbiaMediaLinkType,
-  { label: string; dotColor: string; badgeClass: string; Icon: typeof Video }
+  { label: string; badgeClass: string; Icon: typeof Video }
 > = {
   adorazione_mattutina: {
     label: 'Adorazione mattutina',
-    dotColor: '#B45309',
     badgeClass:
-      'border-[#B45309]/35 bg-[#B45309]/10 text-[#92400E] dark:border-[#F59E0B]/40 dark:bg-[#F59E0B]/15 dark:text-[#FCD34D]',
+      'border-[#D97706]/35 bg-[#D97706]/12 text-[#B45309] dark:border-[#F59E0B]/40 dark:bg-[#F59E0B]/15 dark:text-[#FCD34D]',
     Icon: Sun,
   },
   video: {
     label: 'Video',
-    dotColor: '#1E3A8A',
     badgeClass:
-      'border-[#1E3A8A]/35 bg-[#1E3A8A]/10 text-[#1E3A8A] dark:border-[#60A5FA]/40 dark:bg-[#3B82F6]/15 dark:text-[#93C5FD]',
+      'border-[#0F766E]/35 bg-[#0F766E]/10 text-[#0F766E] dark:border-[#14B8A6]/40 dark:bg-[#14B8A6]/15 dark:text-[#5EEAD4]',
     Icon: Video,
   },
   link: {
     label: 'Link',
-    dotColor: '#14532D',
     badgeClass:
-      'border-[#14532D]/35 bg-[#14532D]/10 text-[#14532D] dark:border-[#22C55E]/40 dark:bg-[#22C55E]/15 dark:text-[#86EFAC]',
+      'border-[#4F46E5]/35 bg-[#4F46E5]/10 text-[#3730A3] dark:border-[#818CF8]/40 dark:bg-[#4F46E5]/20 dark:text-[#C7D2FE]',
     Icon: Link2,
   },
 };
 
+function HighlightMatch({ text, query }: { text: string; query: string }): ReactNode {
+  const q = query.trim();
+  if (!q) return text;
+  const escaped = q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const regex = new RegExp(`(${escaped})`, 'gi');
+  const parts = text.split(regex);
+  if (parts.length <= 1) return text;
+  return parts.map((part, idx) =>
+    part.toLowerCase() === q.toLowerCase() ? (
+      <mark
+        key={`${idx}-${part}`}
+        className="rounded-xs bg-[#FDE68A] px-0.5 text-[#0F172A] dark:bg-[#F59E0B]/35 dark:text-[#FEF3C7]"
+      >
+        {part}
+      </mark>
+    ) : (
+      part
+    )
+  );
+}
+
 export function BibbiaMediaView({
   externalOpenAddSignal = 0,
+  isDesktopExpanded = false,
 }: BibbiaMediaViewProps) {
-  const [entries, setEntries] = useState<BibbiaMediaEntry[]>(() => {
-    const loaded = loadBibbiaMediaEntries();
-    return sortEntriesCanonically(loaded.entries);
-  });
-  const [storageError, setStorageError] = useState<string | null>(() => {
-    const loaded = loadBibbiaMediaEntries();
-    return loaded.error;
-  });
+  const initialLoad = useMemo(() => loadBibbiaMediaEntries(), []);
+  const [entries, setEntries] = useState<BibbiaMediaEntry[]>(() =>
+    sortEntriesCanonically(initialLoad.entries)
+  );
+  const [storageError, setStorageError] = useState<string | null>(
+    initialLoad.error
+  );
+  const [migratedBannerCount, setMigratedBannerCount] = useState<number>(
+    initialLoad.migratedCount
+  );
+  const [saveBadge, setSaveBadge] = useState<'idle' | 'saving' | 'saved'>('saved');
   const [importError, setImportError] = useState<string | null>(null);
   const [canUndoImport, setCanUndoImport] = useState<boolean>(() =>
     Boolean(loadBibbiaMediaUndoSnapshot())
@@ -101,6 +128,9 @@ export function BibbiaMediaView({
   const [searchQuery, setSearchQuery] = useState('');
   const [resourceType, setResourceType] =
     useState<BibbiaMediaFilterType>('ALL');
+  const [selectedTopic, setSelectedTopic] = useState<string | 'ALL'>('ALL');
+  const [onlyWithVideo, setOnlyWithVideo] = useState(false);
+  const [onlyWithNotes, setOnlyWithNotes] = useState(false);
   const [morningWorshipSince2000Only, setMorningWorshipSince2000Only] =
     useState(false);
 
@@ -115,6 +145,7 @@ export function BibbiaMediaView({
   const [copiedLinkId, setCopiedLinkId] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const lastAddSignalRef = useRef(externalOpenAddSignal);
+  const firstRenderRef = useRef(true);
 
   useEffect(() => {
     if (externalOpenAddSignal !== lastAddSignalRef.current) {
@@ -124,14 +155,22 @@ export function BibbiaMediaView({
     }
   }, [externalOpenAddSignal]);
 
-  // Persist exclusively to isolated bibbia_media_db_v1
+  // Real-time autosave strictly to bibbia_media_db_v1
   useEffect(() => {
     const result = saveBibbiaMediaEntries(entries);
     if (!result.ok && result.error) {
       setStorageError(result.error);
-    } else {
-      setStorageError(null);
+      return;
     }
+    setStorageError(null);
+    if (firstRenderRef.current) {
+      firstRenderRef.current = false;
+      setSaveBadge('saved');
+      return;
+    }
+    setSaveBadge('saving');
+    const t = window.setTimeout(() => setSaveBadge('saved'), 180);
+    return () => window.clearTimeout(t);
   }, [entries]);
 
   const booksInSelectedTestament = useMemo(() => {
@@ -144,15 +183,39 @@ export function BibbiaMediaView({
     return BIBLE_BOOK_BY_INDEX.get(selectedBookIndex) ?? null;
   }, [selectedBookIndex]);
 
-  const filteredEntries = useMemo(
+  const availableTopics = useMemo(() => {
+    const map = new Map<string, BibbiaTopicTag & { count: number }>();
+    for (const entry of entries) {
+      const seen = new Set<string>();
+      for (const tag of entry.topicTags ?? []) {
+        const key = tag.label.toLowerCase();
+        if (seen.has(key)) continue;
+        seen.add(key);
+        const existing = map.get(key);
+        if (existing) {
+          existing.count += 1;
+        } else {
+          map.set(key, { ...tag, count: 1 });
+        }
+      }
+    }
+    return Array.from(map.values()).sort((a, b) =>
+      a.label.localeCompare(b.label, 'it')
+    );
+  }, [entries]);
+
+  const matchedResults = useMemo(
     () =>
-      filterBibbiaMediaEntries(entries, {
+      searchAndFilterBibbiaMediaEntries(entries, {
         testament,
         bookIndex: selectedBookIndex,
         chapter: selectedChapter,
         verseQuery,
         searchQuery,
         resourceType,
+        topicTag: selectedTopic,
+        onlyWithVideo,
+        onlyWithNotes,
         morningWorshipSince2000Only,
       }),
     [
@@ -163,6 +226,9 @@ export function BibbiaMediaView({
       verseQuery,
       searchQuery,
       resourceType,
+      selectedTopic,
+      onlyWithVideo,
+      onlyWithNotes,
       morningWorshipSince2000Only,
     ]
   );
@@ -171,14 +237,14 @@ export function BibbiaMediaView({
   const mediaStats = useMemo(() => {
     let totalLinks = 0;
     let morningSince2000 = 0;
-    let videoCount = 0;
+    let entriesWithNotes = 0;
     const booksPopulated = new Set<number>();
 
     for (const entry of entries) {
       booksPopulated.add(entry.bookIndex);
+      if ((entry.personalNotes ?? '').trim()) entriesWithNotes += 1;
       for (const link of entry.links) {
         totalLinks += 1;
-        if (link.type === 'video') videoCount += 1;
         if (link.type === 'adorazione_mattutina') {
           const yr = extractSourceYear(link.sourceDate);
           if (yr === null || yr >= 2000) {
@@ -192,7 +258,7 @@ export function BibbiaMediaView({
       totalEntries: entries.length,
       totalLinks,
       morningSince2000,
-      videoCount,
+      entriesWithNotes,
       booksPopulatedCount: booksPopulated.size,
       booksPopulated,
     };
@@ -210,6 +276,15 @@ export function BibbiaMediaView({
     setEditingEntry(null);
   };
 
+  const handleInlineNoteChange = (entryId: string, note: string) => {
+    const nowIso = new Date().toISOString();
+    setEntries((prev) =>
+      prev.map((e) =>
+        e.id === entryId ? { ...e, personalNotes: note, updatedAt: nowIso } : e
+      )
+    );
+  };
+
   const handleConfirmDelete = () => {
     if (!deleteTarget) return;
     setEntries((prev) => prev.filter((e) => e.id !== deleteTarget.id));
@@ -224,7 +299,7 @@ export function BibbiaMediaView({
         setCopiedLinkId((curr) => (curr === linkId ? null : curr));
       }, 1800);
     } catch {
-      // Fallback ignored cleanly if clipboard permission is unavailable
+      // Clipboard fallback ignored safely
     }
   };
 
@@ -232,7 +307,7 @@ export function BibbiaMediaView({
     const payload = {
       exportedAt: new Date().toISOString(),
       library: 'Bibbia Media',
-      version: 1,
+      version: 2,
       entries,
     };
     const blob = new Blob([JSON.stringify(payload, null, 2)], {
@@ -292,6 +367,9 @@ export function BibbiaMediaView({
     setVerseQuery('');
     setSearchQuery('');
     setResourceType('ALL');
+    setSelectedTopic('ALL');
+    setOnlyWithVideo(false);
+    setOnlyWithNotes(false);
     setMorningWorshipSince2000Only(false);
   };
 
@@ -302,6 +380,9 @@ export function BibbiaMediaView({
     Boolean(verseQuery.trim()) ||
     Boolean(searchQuery.trim()) ||
     resourceType !== 'ALL' ||
+    selectedTopic !== 'ALL' ||
+    onlyWithVideo ||
+    onlyWithNotes ||
     morningWorshipSince2000Only;
 
   const activeNavRefLabel = activeBookSpec
@@ -313,762 +394,1053 @@ export function BibbiaMediaView({
     : 'Genesi 1:1 → Rivelazione 22:21';
 
   return (
-    <section
-      aria-label="Bibbia Media: Biblioteca canonica da Genesi 1:1 a Rivelazione 22:21"
-      data-testid="bibbia-media-view"
-      className="mx-auto max-w-[1480px] space-y-4 px-3 py-4 sm:px-6 lg:px-8"
-    >
-      {/* Compact Header & Isolated JSON Archive Actions */}
-      <div className="rounded-lg border border-[#E5DFD3] bg-[#F7F4EE] p-4 dark:border-[#2A313C] dark:bg-[#11161F]">
-        <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-          <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="inline-flex items-center gap-1 rounded-full border border-[#1E3A8A]/25 bg-[#1E3A8A]/8 px-2.5 py-0.5 text-[11px] font-semibold text-[#1E3A8A] dark:border-[#93C5FD]/30 dark:bg-[#3B82F6]/15 dark:text-[#93C5FD]">
-                <BookOpen className="h-3 w-3" aria-hidden="true" />
-                <span>Canone Completo · 66 Libri</span>
-              </span>
-              <span className="inline-flex items-center gap-1 rounded-full border border-[#14532D]/25 bg-[#14532D]/8 px-2.5 py-0.5 text-[11px] font-medium text-[#14532D] dark:border-[#22C55E]/30 dark:bg-[#22C55E]/15 dark:text-[#86EFAC]">
-                Archivio separato · Zero interferenze con Cronologia
-              </span>
+    <div className="bg-[#F8FAFC] text-[#0F172A] dark:bg-[#0B1120] dark:text-[#F8FAFC]">
+      <section
+        aria-label="Bibbia Media: Biblioteca canonica unificata da Genesi 1:1 a Rivelazione 22:21"
+        data-testid="bibbia-media-view"
+        className="mx-auto max-w-[1480px] space-y-4 px-3 py-4 sm:px-6 lg:max-w-none lg:w-full lg:px-6 xl:px-8"
+      >
+        {/* Unified Media-Library Header */}
+        <div
+          className={`rounded-xl border border-[#E2E8F0] bg-[#FFFFFF] p-4 shadow-xs dark:border-[#334155] dark:bg-[#111827] ${
+            isDesktopExpanded ? 'lg:hidden' : ''
+          }`}
+        >
+          <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2 text-xs">
+                <span className="inline-flex items-center gap-1.5 font-semibold text-[#0F766E] dark:text-[#14B8A6]">
+                  <Film className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Canone 66 Libri · Archivio Unificato</span>
+                </span>
+                <span aria-hidden="true" className="text-[#CBD5E1] dark:text-[#475569]">
+                  ·
+                </span>
+                <span className="inline-flex items-center gap-1 font-medium text-[#475569] dark:text-[#94A3B8]">
+                  <BookmarkCheck
+                    className="h-3.5 w-3.5 text-[#14B8A6]"
+                    aria-hidden="true"
+                  />
+                  <span>
+                    {saveBadge === 'saving'
+                      ? 'Salvataggio...'
+                      : 'Salvato automaticamente'}
+                  </span>
+                </span>
+              </div>
+
+              <h1 className="mt-1 font-serif text-xl sm:text-2xl font-semibold text-[#0F172A] dark:text-[#F8FAFC]">
+                Bibbia Media{' '}
+                <span className="font-mono text-sm sm:text-base font-semibold text-[#D97706] dark:text-[#F59E0B]">
+                  (Genesi 1:1 → Rivelazione 22:21)
+                </span>
+              </h1>
+              <p className="mt-0.5 text-xs text-[#475569] dark:text-[#94A3B8]">
+                Biblioteca multimediale e note scritturali: adorazioni mattutine dal 2000 a oggi, video e multi-link ordinati cronologicamente, etichette per argomento e ricerca anche negli URL.
+              </p>
             </div>
 
-            <h1 className="mt-1.5 font-serif text-xl sm:text-2xl font-semibold text-[#1C1917] dark:text-[#F3F0E8]">
-              Bibbia Media{' '}
-              <span className="font-mono text-sm sm:text-base font-medium text-[#78350F] dark:text-[#FBBF24]">
-                (Genesi 1:1 → Rivelazione 22:21)
-              </span>
-            </h1>
-            <p className="mt-0.5 text-xs text-[#57534E] dark:text-[#9CA3AF]">
-              Biblioteca personale dedicata a adorazioni mattutine, video e multi-link organizzati per versetto canonico e ordinati dal più vecchio al più recente.
-            </p>
-          </div>
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              <dl className="mr-1 flex items-center gap-3 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-1.5 text-xs dark:border-[#334155] dark:bg-[#1E293B]">
+                <div>
+                  <dt className="text-[10px] text-[#64748B] dark:text-[#94A3B8]">
+                    Schede
+                  </dt>
+                  <dd
+                    data-testid="bibbia-media-entries-count"
+                    className="font-mono font-bold tabular-nums text-[#0F172A] dark:text-[#F8FAFC]"
+                  >
+                    {mediaStats.totalEntries}
+                  </dd>
+                </div>
+                <div className="border-l border-[#E2E8F0] pl-3 dark:border-[#334155]">
+                  <dt className="text-[10px] text-[#64748B] dark:text-[#94A3B8]">
+                    Link/Video
+                  </dt>
+                  <dd
+                    data-testid="bibbia-media-links-count"
+                    className="font-mono font-bold tabular-nums text-[#D97706] dark:text-[#F59E0B]"
+                  >
+                    {mediaStats.totalLinks}
+                  </dd>
+                </div>
+                <div className="border-l border-[#E2E8F0] pl-3 dark:border-[#334155]">
+                  <dt className="text-[10px] text-[#64748B] dark:text-[#94A3B8]">
+                    Ador. ≥2000
+                  </dt>
+                  <dd className="font-mono font-bold tabular-nums text-[#0F766E] dark:text-[#14B8A6]">
+                    {mediaStats.morningSince2000}
+                  </dd>
+                </div>
+                <div className="border-l border-[#E2E8F0] pl-3 dark:border-[#334155]">
+                  <dt className="text-[10px] text-[#64748B] dark:text-[#94A3B8]">
+                    Note
+                  </dt>
+                  <dd className="font-mono font-bold tabular-nums text-[#4F46E5] dark:text-[#818CF8]">
+                    {mediaStats.entriesWithNotes}
+                  </dd>
+                </div>
+              </dl>
 
-          <div className="flex flex-wrap items-center gap-2 shrink-0">
-            <dl className="mr-1 flex items-center gap-3 rounded-md border border-[#E5DFD3] bg-[#FFFFFF] px-3 py-1.5 text-xs dark:border-[#2A313C] dark:bg-[#161B22]">
-              <div>
-                <dt className="text-[10px] text-[#57534E] dark:text-[#9CA3AF]">
-                  Voci
-                </dt>
-                <dd
-                  data-testid="bibbia-media-entries-count"
-                  className="font-mono font-bold tabular-nums text-[#1C1917] dark:text-[#F3F0E8]"
-                >
-                  {mediaStats.totalEntries}
-                </dd>
-              </div>
-              <div className="border-l border-[#E5DFD3] pl-3 dark:border-[#2A313C]">
-                <dt className="text-[10px] text-[#57534E] dark:text-[#9CA3AF]">
-                  Link/Media
-                </dt>
-                <dd
-                  data-testid="bibbia-media-links-count"
-                  className="font-mono font-bold tabular-nums text-[#1E3A8A] dark:text-[#93C5FD]"
-                >
-                  {mediaStats.totalLinks}
-                </dd>
-              </div>
-              <div className="border-l border-[#E5DFD3] pl-3 dark:border-[#2A313C]">
-                <dt className="text-[10px] text-[#57534E] dark:text-[#9CA3AF]">
-                  Ador. ≥2000
-                </dt>
-                <dd className="font-mono font-bold tabular-nums text-[#92400E] dark:text-[#FBBF24]">
-                  {mediaStats.morningSince2000}
-                </dd>
-              </div>
-            </dl>
-
-            <button
-              type="button"
-              onClick={() => {
-                setEditingEntry(null);
-                setModalOpen(true);
-              }}
-              data-testid="bibbia-media-add-btn"
-              className="inline-flex min-h-[36px] items-center gap-1.5 rounded-md bg-[#1E3A8A] px-3 py-1.5 text-xs font-semibold text-white shadow-xs hover:bg-[#172E6E] active:scale-[0.97] dark:bg-[#D97706] dark:text-[#0D1117] dark:hover:bg-[#F59E0B] transition-all cursor-pointer"
-            >
-              <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Aggiungi Risorsa</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={handleExportBibbiaMediaJson}
-              className="inline-flex min-h-[36px] items-center gap-1.5 rounded-md border border-[#E5DFD3] bg-[#FFFFFF] px-2.5 py-1.5 text-xs font-medium text-[#1C1917] hover:bg-[#F2EEE6] dark:border-[#2A313C] dark:bg-[#161B22] dark:text-[#F3F0E8] dark:hover:bg-[#212834] transition-colors cursor-pointer"
-              title="Esporta solo l'archivio JSON di Bibbia Media"
-            >
-              <Download className="h-3.5 w-3.5 text-[#1E3A8A] dark:text-[#93C5FD]" aria-hidden="true" />
-              <span>Esporta JSON</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => fileInputRef.current?.click()}
-              className="inline-flex min-h-[36px] items-center gap-1.5 rounded-md border border-[#E5DFD3] bg-[#FFFFFF] px-2.5 py-1.5 text-xs font-medium text-[#1C1917] hover:bg-[#F2EEE6] dark:border-[#2A313C] dark:bg-[#161B22] dark:text-[#F3F0E8] dark:hover:bg-[#212834] transition-colors cursor-pointer"
-              title="Importa JSON esclusivamente in Bibbia Media"
-            >
-              <Upload className="h-3.5 w-3.5 text-[#14532D] dark:text-[#86EFAC]" aria-hidden="true" />
-              <span>Importa JSON</span>
-            </button>
-
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept="application/json,.json"
-              className="hidden"
-              aria-label="Importa archivio JSON Bibbia Media"
-              onChange={(e) => {
-                const file = e.target.files?.[0];
-                if (file) {
-                  handleImportBibbiaMediaJson(file);
-                  e.target.value = '';
-                }
-              }}
-            />
-          </div>
-        </div>
-      </div>
-
-      {/* Errors / Undo Snapshot Alerts */}
-      {storageError && (
-        <div
-          role="alert"
-          className="rounded-md border border-[#9A3412]/35 bg-[#9A3412]/10 px-4 py-2.5 text-xs font-medium text-[#9A3412] dark:border-[#EA580C]/40 dark:bg-[#EA580C]/15 dark:text-[#FDBA74]"
-        >
-          {storageError}
-        </div>
-      )}
-
-      {importError && (
-        <div
-          role="alert"
-          className="flex items-center justify-between gap-3 rounded-md border border-[#9A3412]/35 bg-[#9A3412]/10 px-4 py-2.5 text-xs font-medium text-[#9A3412] dark:border-[#EA580C]/40 dark:bg-[#EA580C]/15 dark:text-[#FDBA74]"
-        >
-          <span>{importError}</span>
-          <button
-            type="button"
-            onClick={() => setImportError(null)}
-            className="rounded p-1 hover:bg-black/10 cursor-pointer"
-            aria-label="Chiudi errore importazione Bibbia Media"
-          >
-            <X className="h-3.5 w-3.5" aria-hidden="true" />
-          </button>
-        </div>
-      )}
-
-      {canUndoImport && (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-[#1E3A8A]/30 bg-[#1E3A8A]/8 px-4 py-2 text-xs text-[#1E3A8A] dark:border-[#60A5FA]/35 dark:bg-[#3B82F6]/12 dark:text-[#93C5FD]">
-          <span>
-            Importazione Bibbia Media completata. È disponibile uno snapshot temporaneo dei dati precedenti.
-          </span>
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={handleUndoLastImport}
-              className="inline-flex items-center gap-1 rounded bg-[#1E3A8A] px-2.5 py-1 font-semibold text-white hover:bg-[#172E6E] dark:bg-[#D97706] dark:text-[#0D1117] cursor-pointer"
-            >
-              <RotateCcw className="h-3 w-3" aria-hidden="true" />
-              <span>Annulla ultima importazione</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                clearBibbiaMediaUndoSnapshot();
-                setCanUndoImport(false);
-              }}
-              className="rounded px-2 py-1 hover:bg-black/5 dark:hover:bg-white/10 cursor-pointer"
-            >
-              Mantieni
-            </button>
-          </div>
-        </div>
-      )}
-
-      {/* Canonical Selector + Search + Animated Filters */}
-      <div className="space-y-3 rounded-lg border border-[#E5DFD3] bg-[#FFFFFF] p-3.5 sm:p-4 dark:border-[#2A313C] dark:bg-[#161B22]">
-        {/* Row 1: Search + Book + Chapter + Verse */}
-        <div className="grid grid-cols-1 gap-2.5 md:grid-cols-12">
-          <div className="relative md:col-span-5">
-            <label htmlFor="bm-search" className="sr-only">
-              Cerca in Bibbia Media
-            </label>
-            <Search
-              className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#57534E] dark:text-[#9CA3AF]"
-              aria-hidden="true"
-            />
-            <input
-              id="bm-search"
-              type="search"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Cerca versetto, titolo, tema, parole chiave, oratore..."
-              className="w-full min-h-[38px] rounded-md border border-[#D6CEBE] bg-[#FBF9F5] py-1.5 pl-9 pr-8 text-xs sm:text-sm text-[#1C1917] placeholder:text-[#78716C] focus:border-[#1E3A8A] focus:outline-none dark:border-[#2A313C] dark:bg-[#0D1117] dark:text-[#F3F0E8]"
-            />
-            {searchQuery && (
               <button
                 type="button"
-                onClick={() => setSearchQuery('')}
-                aria-label="Cancella ricerca Bibbia Media"
-                className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-1 text-[#57534E] hover:bg-[#EBE6DF] dark:text-[#9CA3AF] cursor-pointer"
-              >
-                <X className="h-3.5 w-3.5" aria-hidden="true" />
-              </button>
-            )}
-          </div>
-
-          <div className="md:col-span-3">
-            <label htmlFor="bm-filter-book" className="sr-only">
-              Seleziona Libro Biblico
-            </label>
-            <select
-              id="bm-filter-book"
-              value={selectedBookIndex}
-              onChange={(e) => {
-                const val = e.target.value;
-                setSelectedBookIndex(val === 'ALL' ? 'ALL' : Number(val));
-                setSelectedChapter('ALL');
-              }}
-              className="w-full min-h-[38px] rounded-md border border-[#D6CEBE] bg-[#FBF9F5] px-2.5 py-1.5 text-xs sm:text-sm text-[#1C1917] focus:border-[#1E3A8A] focus:outline-none dark:border-[#2A313C] dark:bg-[#0D1117] dark:text-[#F3F0E8]"
-            >
-              <option value="ALL">
-                Tutti i libri ({booksInSelectedTestament.length})
-              </option>
-              {booksInSelectedTestament.map((book) => {
-                const hasItems = mediaStats.booksPopulated.has(book.index);
-                return (
-                  <option key={book.index} value={book.index}>
-                    {book.index}. {book.name}
-                    {hasItems ? ' ●' : ''}
-                  </option>
-                );
-              })}
-            </select>
-          </div>
-
-          <div className="grid grid-cols-2 gap-2 md:col-span-4">
-            <div>
-              <label htmlFor="bm-filter-chapter" className="sr-only">
-                Seleziona Capitolo
-              </label>
-              <select
-                id="bm-filter-chapter"
-                disabled={!activeBookSpec}
-                value={selectedChapter}
-                onChange={(e) => {
-                  const val = e.target.value;
-                  setSelectedChapter(val === 'ALL' ? 'ALL' : Number(val));
+                onClick={() => {
+                  setEditingEntry(null);
+                  setModalOpen(true);
                 }}
-                className="w-full min-h-[38px] rounded-md border border-[#D6CEBE] bg-[#FBF9F5] px-2.5 py-1.5 text-xs sm:text-sm font-mono text-[#1C1917] disabled:opacity-50 focus:border-[#1E3A8A] focus:outline-none dark:border-[#2A313C] dark:bg-[#0D1117] dark:text-[#F3F0E8]"
+                data-testid="bibbia-media-add-btn"
+                className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg bg-[#0F766E] px-3 py-1.5 text-xs font-semibold text-white shadow-xs hover:bg-[#0D5F59] active:scale-[0.98] dark:bg-[#14B8A6] dark:text-[#0B1120] dark:hover:bg-[#2DD4BF] transition-all duration-200 cursor-pointer"
               >
-                <option value="ALL">
-                  {activeBookSpec
-                    ? `Tutti i cap. (${activeBookSpec.chapters})`
-                    : 'Capitolo'}
-                </option>
-                {activeBookSpec &&
-                  Array.from(
-                    { length: activeBookSpec.chapters },
-                    (_, i) => i + 1
-                  ).map((ch) => (
-                    <option key={ch} value={ch}>
-                      Cap. {ch}
-                    </option>
-                  ))}
-              </select>
-            </div>
+                <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Aggiungi Risorsa</span>
+              </button>
 
-            <div>
-              <label htmlFor="bm-filter-verse" className="sr-only">
-                Numero Versetto
-              </label>
+              <button
+                type="button"
+                onClick={handleExportBibbiaMediaJson}
+                className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-[#E2E8F0] bg-[#FFFFFF] px-2.5 py-1.5 text-xs font-medium text-[#0F172A] hover:bg-[#F1F5F9] dark:border-[#334155] dark:bg-[#1E293B] dark:text-[#F8FAFC] dark:hover:bg-[#334155] transition-colors cursor-pointer"
+                title="Esporta l'archivio JSON di Bibbia Media"
+              >
+                <Download
+                  className="h-3.5 w-3.5 text-[#0F766E] dark:text-[#14B8A6]"
+                  aria-hidden="true"
+                />
+                <span>Esporta JSON</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => fileInputRef.current?.click()}
+                className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-[#E2E8F0] bg-[#FFFFFF] px-2.5 py-1.5 text-xs font-medium text-[#0F172A] hover:bg-[#F1F5F9] dark:border-[#334155] dark:bg-[#1E293B] dark:text-[#F8FAFC] dark:hover:bg-[#334155] transition-colors cursor-pointer"
+                title="Importa JSON in Bibbia Media"
+              >
+                <Upload
+                  className="h-3.5 w-3.5 text-[#4F46E5] dark:text-[#818CF8]"
+                  aria-hidden="true"
+                />
+                <span>Importa JSON</span>
+              </button>
+
               <input
-                id="bm-filter-verse"
-                type="number"
-                min={1}
-                max={999}
-                value={verseQuery}
-                onChange={(e) => setVerseQuery(e.target.value)}
-                placeholder="Versetto (es. 1)"
-                className="w-full min-h-[38px] rounded-md border border-[#D6CEBE] bg-[#FBF9F5] px-2.5 py-1.5 text-xs sm:text-sm font-mono text-[#1C1917] focus:border-[#1E3A8A] focus:outline-none dark:border-[#2A313C] dark:bg-[#0D1117] dark:text-[#F3F0E8]"
+                ref={fileInputRef}
+                type="file"
+                accept="application/json,.json"
+                className="hidden"
+                aria-label="Importa archivio JSON Bibbia Media"
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  if (file) {
+                    handleImportBibbiaMediaJson(file);
+                    e.target.value = '';
+                  }
+                }}
               />
             </div>
           </div>
         </div>
 
-        {/* Row 2: Testament + Animated Resource Type Tags + 2000+ Morning Worship Filter */}
-        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#F2EEE6] pt-2.5 dark:border-[#212834]">
-          <div className="flex flex-wrap items-center gap-1.5">
-            <span className="inline-flex items-center gap-1 text-[11px] font-semibold uppercase tracking-wider text-[#57534E] dark:text-[#9CA3AF] mr-1">
-              <Filter className="h-3 w-3" aria-hidden="true" />
-              <span>Tipo:</span>
+        {/* Migration / Error / Undo Alerts */}
+        {migratedBannerCount > 0 && (
+          <div className="flex items-center justify-between gap-3 rounded-lg border border-[#0F766E]/30 bg-[#0F766E]/10 px-4 py-2 text-xs text-[#0F766E] dark:border-[#14B8A6]/35 dark:bg-[#14B8A6]/15 dark:text-[#5EEAD4]">
+            <span>
+              Unificazione completata: {migratedBannerCount}{' '}
+              {migratedBannerCount === 1
+                ? 'scheda salvata è stata unita'
+                : 'schede salvate sono state unite'}{' '}
+              automaticamente in Bibbia Media senza alcuna perdita.
             </span>
+            <button
+              type="button"
+              onClick={() => setMigratedBannerCount(0)}
+              aria-label="Chiudi avviso migrazione"
+              className="rounded p-1 hover:bg-black/10 cursor-pointer"
+            >
+              <X className="h-3.5 w-3.5" aria-hidden="true" />
+            </button>
+          </div>
+        )}
 
-            {(
-              [
-                { id: 'ALL', label: 'Tutti', dot: '#475569' },
-                {
-                  id: 'adorazione_mattutina',
-                  label: 'Adorazione mattutina',
-                  dot: '#B45309',
-                },
-                { id: 'video', label: 'Video', dot: '#1E3A8A' },
-                { id: 'multi_link', label: 'Multi-link', dot: '#14532D' },
-              ] as const
-            ).map((opt) => {
-              const active = resourceType === opt.id;
-              return (
+        {storageError && (
+          <div
+            role="alert"
+            className="rounded-lg border border-[#DC2626]/30 bg-[#DC2626]/10 px-4 py-2.5 text-xs font-medium text-[#B91C1C] dark:border-[#F87171]/40 dark:bg-[#EF4444]/15 dark:text-[#FCA5A5]"
+          >
+            {storageError}
+          </div>
+        )}
+
+        {importError && (
+          <div
+            role="alert"
+            className="flex items-center justify-between gap-3 rounded-lg border border-[#DC2626]/30 bg-[#DC2626]/10 px-4 py-2.5 text-xs font-medium text-[#B91C1C] dark:border-[#F87171]/40 dark:bg-[#EF4444]/15 dark:text-[#FCA5A5]"
+          >
+            <span>{importError}</span>
+            <button
+              type="button"
+              onClick={() => setImportError(null)}
+              className="rounded p-1 hover:bg-black/10 cursor-pointer"
+              aria-label="Chiudi errore importazione Bibbia Media"
+            >
+              <X className="h-3.5 w-3.5" aria-hidden="true" />
+            </button>
+          </div>
+        )}
+
+        {canUndoImport && (
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#0F766E]/30 bg-[#0F766E]/10 px-4 py-2 text-xs text-[#0F766E] dark:border-[#14B8A6]/35 dark:bg-[#14B8A6]/15 dark:text-[#5EEAD4]">
+            <span>
+              Importazione Bibbia Media completata. È disponibile uno snapshot temporaneo dei dati precedenti.
+            </span>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={handleUndoLastImport}
+                className="inline-flex items-center gap-1 rounded-md bg-[#0F766E] px-2.5 py-1 font-semibold text-white hover:bg-[#0D5F59] dark:bg-[#14B8A6] dark:text-[#0B1120] cursor-pointer"
+              >
+                <RotateCcw className="h-3 w-3" aria-hidden="true" />
+                <span>Annulla ultima importazione</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  clearBibbiaMediaUndoSnapshot();
+                  setCanUndoImport(false);
+                }}
+                className="rounded px-2 py-1 hover:bg-black/5 dark:hover:bg-white/10 cursor-pointer"
+              >
+                Mantieni
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* General Search + Canonical Selectors + Filters */}
+        <div className="space-y-3 rounded-xl border border-[#E2E8F0] bg-[#FFFFFF] p-3.5 sm:p-4 shadow-2xs dark:border-[#334155] dark:bg-[#1E293B]">
+          {/* Row 1: General Search (including URLs & abbreviations) + Book + Chapter + Verse */}
+          <div className="grid grid-cols-1 gap-2.5 md:grid-cols-12">
+            <div className="relative md:col-span-5">
+              <label htmlFor="bm-search" className="sr-only">
+                Cerca in Bibbia Media
+              </label>
+              <Search
+                className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#0F766E] dark:text-[#14B8A6]"
+                aria-hidden="true"
+              />
+              <input
+                id="bm-search"
+                type="search"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Cerca versetto (es. Gv 3:16, Apocalisse 22:21) o parola anche nei link..."
+                className="w-full min-h-[40px] rounded-lg border border-[#CBD5E1] bg-[#F8FAFC] py-1.5 pl-9 pr-8 text-xs sm:text-sm text-[#0F172A] placeholder:text-[#64748B] focus:border-[#0F766E] focus:outline-none focus:ring-2 focus:ring-[#14B8A6]/25 dark:border-[#334155] dark:bg-[#111827] dark:text-[#F8FAFC] dark:placeholder:text-[#64748B]"
+              />
+              {searchQuery && (
                 <button
-                  key={opt.id}
                   type="button"
-                  onClick={() => setResourceType(opt.id)}
-                  aria-pressed={active}
-                  className={`animate-tag-pop inline-flex min-h-[30px] items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-medium transition-all duration-200 hover:scale-[1.04] active:scale-[0.97] cursor-pointer ${
-                    active
-                      ? 'border-[#1E3A8A] bg-[#1E3A8A]/10 text-[#1E3A8A] shadow-sm ring-2 ring-[#1E3A8A]/20 dark:border-[#FBBF24] dark:bg-[#FBBF24]/15 dark:text-[#FCD34D] dark:ring-[#FBBF24]/25'
-                      : 'border-[#E5DFD3] bg-[#FBF9F5] text-[#44403C] hover:bg-[#F2EEE6] dark:border-[#2A313C] dark:bg-[#0D1117] dark:text-[#CBD5E1] dark:hover:bg-[#212834]'
+                  onClick={() => setSearchQuery('')}
+                  aria-label="Cancella ricerca Bibbia Media"
+                  className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-1 text-[#64748B] hover:bg-[#E2E8F0] dark:hover:bg-[#334155] cursor-pointer"
+                >
+                  <X className="h-3.5 w-3.5" aria-hidden="true" />
+                </button>
+              )}
+            </div>
+
+            <div className="md:col-span-3">
+              <label htmlFor="bm-filter-book" className="sr-only">
+                Seleziona Libro Biblico
+              </label>
+              <select
+                id="bm-filter-book"
+                value={selectedBookIndex}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setSelectedBookIndex(val === 'ALL' ? 'ALL' : Number(val));
+                  setSelectedChapter('ALL');
+                }}
+                className="w-full min-h-[40px] rounded-lg border border-[#CBD5E1] bg-[#F8FAFC] px-2.5 py-1.5 text-xs sm:text-sm text-[#0F172A] focus:border-[#0F766E] focus:outline-none dark:border-[#334155] dark:bg-[#111827] dark:text-[#F8FAFC]"
+              >
+                <option value="ALL">
+                  Tutti i libri ({booksInSelectedTestament.length})
+                </option>
+                {booksInSelectedTestament.map((book) => {
+                  const hasItems = mediaStats.booksPopulated.has(book.index);
+                  return (
+                    <option key={book.index} value={book.index}>
+                      {book.index}. {book.name}
+                      {hasItems ? ' ●' : ''}
+                    </option>
+                  );
+                })}
+              </select>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2 md:col-span-4">
+              <div>
+                <label htmlFor="bm-filter-chapter" className="sr-only">
+                  Seleziona Capitolo
+                </label>
+                <select
+                  id="bm-filter-chapter"
+                  disabled={!activeBookSpec}
+                  value={selectedChapter}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    setSelectedChapter(val === 'ALL' ? 'ALL' : Number(val));
+                  }}
+                  className="w-full min-h-[40px] rounded-lg border border-[#CBD5E1] bg-[#F8FAFC] px-2.5 py-1.5 text-xs sm:text-sm font-mono text-[#0F172A] disabled:opacity-50 focus:border-[#0F766E] focus:outline-none dark:border-[#334155] dark:bg-[#111827] dark:text-[#F8FAFC]"
+                >
+                  <option value="ALL">
+                    {activeBookSpec
+                      ? `Tutti i cap. (${activeBookSpec.chapters})`
+                      : 'Capitolo'}
+                  </option>
+                  {activeBookSpec &&
+                    Array.from(
+                      { length: activeBookSpec.chapters },
+                      (_, i) => i + 1
+                    ).map((ch) => (
+                      <option key={ch} value={ch}>
+                        Cap. {ch}
+                      </option>
+                    ))}
+                </select>
+              </div>
+
+              <div>
+                <label htmlFor="bm-filter-verse" className="sr-only">
+                  Numero Versetto
+                </label>
+                <input
+                  id="bm-filter-verse"
+                  type="number"
+                  min={1}
+                  max={999}
+                  value={verseQuery}
+                  onChange={(e) => setVerseQuery(e.target.value)}
+                  placeholder="Versetto (es. 16)"
+                  className="w-full min-h-[40px] rounded-lg border border-[#CBD5E1] bg-[#F8FAFC] px-2.5 py-1.5 text-xs sm:text-sm font-mono text-[#0F172A] focus:border-[#0F766E] focus:outline-none dark:border-[#334155] dark:bg-[#111827] dark:text-[#F8FAFC]"
+                />
+              </div>
+            </div>
+          </div>
+
+          {/* Row 2: Resource Types + 2000+ Toggle + Solo Video/Note + Testament */}
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#E2E8F0] pt-2.5 dark:border-[#334155]">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="mr-1 inline-flex items-center gap-1 text-[11px] font-semibold uppercase tracking-wider text-[#64748B] dark:text-[#94A3B8]">
+                <Filter className="h-3 w-3" aria-hidden="true" />
+                <span>Filtri:</span>
+              </span>
+
+              {(
+                [
+                  { id: 'ALL', label: 'Tutti', dot: '#475569' },
+                  {
+                    id: 'adorazione_mattutina',
+                    label: 'Adorazione mattutina',
+                    dot: '#D97706',
+                  },
+                  { id: 'video', label: 'Video', dot: '#0F766E' },
+                  { id: 'multi_link', label: 'Multi-link', dot: '#4F46E5' },
+                ] as const
+              ).map((opt) => {
+                const active = resourceType === opt.id;
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => setResourceType(opt.id)}
+                    aria-pressed={active}
+                    className={`inline-flex min-h-[30px] items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-medium transition-all duration-200 hover:-translate-y-0.5 cursor-pointer ${
+                      active
+                        ? 'border-[#0F766E] bg-[#0F766E]/12 text-[#0F766E] shadow-xs dark:border-[#14B8A6] dark:bg-[#14B8A6]/20 dark:text-[#5EEAD4]'
+                        : 'border-[#E2E8F0] bg-[#F8FAFC] text-[#475569] hover:bg-[#F1F5F9] dark:border-[#334155] dark:bg-[#111827] dark:text-[#CBD5E1]'
+                    }`}
+                  >
+                    <span
+                      className="h-1.5 w-1.5 rounded-full"
+                      style={{ backgroundColor: opt.dot }}
+                      aria-hidden="true"
+                    />
+                    <span>{opt.label}</span>
+                  </button>
+                );
+              })}
+
+              <button
+                type="button"
+                onClick={() =>
+                  setMorningWorshipSince2000Only((prev) => !prev)
+                }
+                aria-pressed={morningWorshipSince2000Only}
+                data-testid="filter-morning-2000-btn"
+                className={`inline-flex min-h-[30px] items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-medium transition-all duration-200 hover:-translate-y-0.5 cursor-pointer ${
+                  morningWorshipSince2000Only
+                    ? 'border-[#D97706] bg-[#D97706]/15 text-[#B45309] shadow-xs dark:border-[#F59E0B] dark:bg-[#F59E0B]/20 dark:text-[#FCD34D]'
+                    : 'border-[#E2E8F0] bg-[#F8FAFC] text-[#475569] hover:bg-[#F1F5F9] dark:border-[#334155] dark:bg-[#111827] dark:text-[#CBD5E1]'
+                }`}
+                title="Esclude le adorazioni mattutine con data anteriore al 2000"
+              >
+                <Calendar className="h-3 w-3" aria-hidden="true" />
+                <span>Adorazioni dal 2000 a oggi</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setOnlyWithVideo((v) => !v)}
+                aria-pressed={onlyWithVideo}
+                className={`inline-flex min-h-[30px] items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-medium transition-all duration-200 hover:-translate-y-0.5 cursor-pointer ${
+                  onlyWithVideo
+                    ? 'border-[#D97706] bg-[#D97706]/15 text-[#B45309] shadow-xs dark:border-[#F59E0B] dark:bg-[#F59E0B]/20 dark:text-[#FCD34D]'
+                    : 'border-[#E2E8F0] bg-[#F8FAFC] text-[#475569] hover:bg-[#F1F5F9] dark:border-[#334155] dark:bg-[#111827] dark:text-[#CBD5E1]'
+                }`}
+              >
+                <Film className="h-3 w-3" aria-hidden="true" />
+                <span>Solo con video</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setOnlyWithNotes((v) => !v)}
+                aria-pressed={onlyWithNotes}
+                className={`inline-flex min-h-[30px] items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-medium transition-all duration-200 hover:-translate-y-0.5 cursor-pointer ${
+                  onlyWithNotes
+                    ? 'border-[#0F766E] bg-[#0F766E]/12 text-[#0F766E] shadow-xs dark:border-[#14B8A6] dark:bg-[#14B8A6]/20 dark:text-[#5EEAD4]'
+                    : 'border-[#E2E8F0] bg-[#F8FAFC] text-[#475569] hover:bg-[#F1F5F9] dark:border-[#334155] dark:bg-[#111827] dark:text-[#CBD5E1]'
+                }`}
+              >
+                <NotebookPen className="h-3 w-3" aria-hidden="true" />
+                <span>Solo con note</span>
+              </button>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-1.5">
+              {(
+                [
+                  { id: 'ALL', label: 'Tutto il Canone' },
+                  { id: 'Ebraiche', label: 'Ebraiche (39)' },
+                  { id: 'Greche', label: 'Greche (27)' },
+                ] as const
+              ).map((t) => (
+                <button
+                  key={t.id}
+                  type="button"
+                  onClick={() => {
+                    setTestament(t.id);
+                    setSelectedBookIndex('ALL');
+                    setSelectedChapter('ALL');
+                  }}
+                  aria-pressed={testament === t.id}
+                  className={`min-h-[30px] rounded-md px-2.5 py-1 text-[11px] font-semibold transition-colors cursor-pointer ${
+                    testament === t.id
+                      ? 'bg-[#0F172A] text-white dark:bg-[#F8FAFC] dark:text-[#0B1120]'
+                      : 'border border-[#E2E8F0] bg-[#F8FAFC] text-[#475569] hover:bg-[#F1F5F9] dark:border-[#334155] dark:bg-[#111827] dark:text-[#CBD5E1]'
                   }`}
                 >
-                  <span
-                    className={`h-2 w-2 rounded-full ${
-                      active ? 'animate-pulse ring-2 ring-current/30' : ''
+                  {t.label}
+                </button>
+              ))}
+
+              {hasActiveFilters && (
+                <button
+                  type="button"
+                  onClick={handleClearFilters}
+                  className="inline-flex min-h-[30px] items-center gap-1 rounded-md px-2 py-1 text-xs font-semibold text-[#0F766E] hover:underline dark:text-[#14B8A6] cursor-pointer"
+                >
+                  <RotateCcw className="h-3 w-3" aria-hidden="true" />
+                  <span>Azzera</span>
+                </button>
+              )}
+            </div>
+          </div>
+
+          {/* Row 2b: Topic Tags Strip (when tags exist) */}
+          {availableTopics.length > 0 && (
+            <div className="flex flex-wrap items-center gap-1.5 border-t border-[#E2E8F0] pt-2.5 dark:border-[#334155]">
+              <span className="mr-1 text-[10px] font-semibold uppercase tracking-wider text-[#64748B] dark:text-[#94A3B8]">
+                Argomenti:
+              </span>
+              <button
+                type="button"
+                onClick={() => setSelectedTopic('ALL')}
+                aria-pressed={selectedTopic === 'ALL'}
+                className={`min-h-[28px] rounded-full px-2.5 py-0.5 text-xs font-medium transition-colors cursor-pointer ${
+                  selectedTopic === 'ALL'
+                    ? 'bg-[#4F46E5] text-white'
+                    : 'border border-[#E2E8F0] bg-[#F8FAFC] text-[#475569] dark:border-[#334155] dark:bg-[#111827] dark:text-[#CBD5E1]'
+                }`}
+              >
+                Tutti
+              </button>
+              {availableTopics.map((topic) => {
+                const active = selectedTopic === topic.label;
+                return (
+                  <button
+                    key={topic.label}
+                    type="button"
+                    onClick={() =>
+                      setSelectedTopic(active ? 'ALL' : topic.label)
+                    }
+                    aria-pressed={active}
+                    className={`animate-tag-pop inline-flex min-h-[28px] items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-medium transition-all duration-200 hover:-translate-y-0.5 cursor-pointer ${
+                      active
+                        ? 'border-[#4F46E5] bg-[#4F46E5]/15 text-[#3730A3] shadow-xs dark:border-[#818CF8] dark:bg-[#4F46E5]/25 dark:text-[#C7D2FE]'
+                        : 'border-[#E2E8F0] bg-[#F8FAFC] text-[#334155] hover:border-[#4F46E5]/50 dark:border-[#334155] dark:bg-[#111827] dark:text-[#CBD5E1]'
                     }`}
-                    style={{ backgroundColor: opt.dot }}
-                    aria-hidden="true"
-                  />
-                  <span>{opt.label}</span>
+                  >
+                    <span
+                      className="h-1.5 w-1.5 rounded-full"
+                      style={{ backgroundColor: topic.color }}
+                      aria-hidden="true"
+                    />
+                    <span>{topic.label}</span>
+                    <span className="font-mono text-[10px] opacity-75">
+                      {topic.count}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+
+          {/* Row 3: Quick Canonical Book Ribbon (Genesi 1:1 -> Rivelazione 22:21) */}
+          <div className="timeline-scroll flex items-center gap-1.5 overflow-x-auto border-t border-[#E2E8F0] pt-2.5 pb-0.5 dark:border-[#334155]">
+            <span className="mr-1 shrink-0 text-[10px] font-semibold uppercase tracking-wider text-[#64748B] dark:text-[#94A3B8]">
+              Canone:
+            </span>
+            {booksInSelectedTestament.map((book) => {
+              const isSelected = selectedBookIndex === book.index;
+              const hasSaved = mediaStats.booksPopulated.has(book.index);
+              return (
+                <button
+                  key={book.index}
+                  type="button"
+                  onClick={() => {
+                    if (isSelected) {
+                      setSelectedBookIndex('ALL');
+                      setSelectedChapter('ALL');
+                    } else {
+                      setSelectedBookIndex(book.index);
+                      setSelectedChapter('ALL');
+                    }
+                  }}
+                  aria-pressed={isSelected}
+                  title={`${book.name} (${book.chapters} capitoli)`}
+                  className={`inline-flex min-h-[26px] shrink-0 items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-medium transition-all duration-150 cursor-pointer ${
+                    isSelected
+                      ? 'border-[#0F766E] bg-[#0F766E] text-white dark:border-[#14B8A6] dark:bg-[#14B8A6] dark:text-[#0B1120]'
+                      : hasSaved
+                      ? 'border-[#D97706]/45 bg-[#D97706]/12 text-[#B45309] hover:bg-[#D97706]/20 dark:border-[#F59E0B]/45 dark:bg-[#F59E0B]/15 dark:text-[#FCD34D]'
+                      : 'border-[#E2E8F0] bg-[#F8FAFC] text-[#475569] hover:bg-[#F1F5F9] dark:border-[#334155] dark:bg-[#111827] dark:text-[#94A3B8]'
+                  }`}
+                >
+                  {hasSaved && (
+                    <span
+                      className="h-1.5 w-1.5 rounded-full bg-current"
+                      aria-hidden="true"
+                    />
+                  )}
+                  <span>{book.abbr}</span>
                 </button>
               );
             })}
-
-            {/* Morning worship >= 2000 toggle */}
-            <button
-              type="button"
-              onClick={() =>
-                setMorningWorshipSince2000Only((prev) => !prev)
-              }
-              aria-pressed={morningWorshipSince2000Only}
-              data-testid="filter-morning-2000-btn"
-              className={`inline-flex min-h-[30px] items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-medium transition-all duration-200 hover:scale-[1.04] active:scale-[0.97] cursor-pointer ${
-                morningWorshipSince2000Only
-                  ? 'border-[#B45309] bg-[#B45309]/12 text-[#92400E] shadow-sm ring-2 ring-[#B45309]/25 dark:border-[#F59E0B] dark:bg-[#F59E0B]/20 dark:text-[#FCD34D]'
-                  : 'border-[#E5DFD3] bg-[#FBF9F5] text-[#57534E] hover:bg-[#F2EEE6] dark:border-[#2A313C] dark:bg-[#0D1117] dark:text-[#9CA3AF]'
-              }`}
-              title="Esclude le adorazioni mattutine con data anteriore al 2000"
-            >
-              <Calendar className="h-3 w-3" aria-hidden="true" />
-              <span>Adorazioni dal 2000 a oggi</span>
-            </button>
           </div>
+        </div>
 
-          <div className="flex flex-wrap items-center gap-1.5">
-            {(
-              [
-                { id: 'ALL', label: 'Tutto il Canone' },
-                { id: 'Ebraiche', label: 'Ebraiche (39)' },
-                { id: 'Greche', label: 'Greche (27)' },
-              ] as const
-            ).map((t) => (
+        {/* Results / Canonical Entries List */}
+        {matchedResults.length === 0 ? (
+          <div className="rounded-xl border border-[#E2E8F0] bg-[#FFFFFF] p-8 text-center shadow-2xs dark:border-[#334155] dark:bg-[#1E293B]">
+            <Sparkles
+              className="mx-auto h-7 w-7 text-[#0F766E] dark:text-[#14B8A6]"
+              aria-hidden="true"
+            />
+            <h2 className="mt-2.5 font-serif text-xl font-semibold text-[#0F172A] dark:text-[#F8FAFC]">
+              {entries.length === 0
+                ? `Biblioteca pronta per ${activeNavRefLabel}`
+                : 'Nessuna risorsa trovata per i filtri selezionati'}
+            </h2>
+            <p className="mx-auto mt-1.5 max-w-lg text-xs sm:text-sm text-[#475569] dark:text-[#94A3B8]">
+              {entries.length === 0
+                ? 'Bibbia Media copre tutti i 66 libri canonici da Genesi 1:1 a Rivelazione 22:21. Aggiungi adorazioni mattutine, link video, etichette per argomento e note personali, oppure importa un backup JSON.'
+                : 'Prova a modificare la parola cercata, il libro, il capitolo, l’argomento o il filtro sulle adorazioni dal 2000 a oggi.'}
+            </p>
+            <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5">
               <button
-                key={t.id}
                 type="button"
                 onClick={() => {
-                  setTestament(t.id);
-                  setSelectedBookIndex('ALL');
-                  setSelectedChapter('ALL');
+                  setEditingEntry(null);
+                  setModalOpen(true);
                 }}
-                aria-pressed={testament === t.id}
-                className={`min-h-[30px] rounded-md px-2.5 py-1 text-[11px] font-semibold transition-colors cursor-pointer ${
-                  testament === t.id
-                    ? 'bg-[#1C1917] text-[#FBF9F5] dark:bg-[#F3F0E8] dark:text-[#0D1117]'
-                    : 'border border-[#E5DFD3] bg-[#FBF9F5] text-[#57534E] hover:bg-[#F2EEE6] dark:border-[#2A313C] dark:bg-[#0D1117] dark:text-[#CBD5E1]'
-                }`}
+                className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg bg-[#0F766E] px-4 py-1.5 text-xs font-semibold text-white hover:bg-[#0D5F59] dark:bg-[#14B8A6] dark:text-[#0B1120] cursor-pointer"
               >
-                {t.label}
+                <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>
+                  {activeBookSpec
+                    ? `Aggiungi a ${activeNavRefLabel}`
+                    : 'Aggiungi prima risorsa'}
+                </span>
               </button>
-            ))}
-
-            {hasActiveFilters && (
-              <button
-                type="button"
-                onClick={handleClearFilters}
-                className="inline-flex min-h-[30px] items-center gap-1 rounded-md px-2 py-1 text-xs font-semibold text-[#1E3A8A] hover:underline dark:text-[#FBBF24] cursor-pointer"
-              >
-                <RotateCcw className="h-3 w-3" aria-hidden="true" />
-                <span>Azzera</span>
-              </button>
-            )}
+              {hasActiveFilters && (
+                <button
+                  type="button"
+                  onClick={handleClearFilters}
+                  className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-[#E2E8F0] px-4 py-1.5 text-xs font-medium text-[#0F172A] hover:bg-[#F1F5F9] dark:border-[#334155] dark:text-[#F8FAFC] cursor-pointer"
+                >
+                  <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Mostra tutte le voci</span>
+                </button>
+              )}
+            </div>
           </div>
-        </div>
+        ) : (
+          <div className="space-y-3" data-testid="bibbia-media-list">
+            {matchedResults.map(({ entry, matchedLinkIds }) => {
+              const bookSpec = BIBLE_BOOK_BY_INDEX.get(entry.bookIndex);
+              const hasMultiLink = entry.links.length > 1;
+              const distinctTypes = Array.from(
+                new Set(entry.links.map((l) => l.type))
+              );
+              const qTrimmed = searchQuery.trim();
 
-        {/* Row 3: Quick Canonical Book Ribbon (Genesi 1:1 -> Rivelazione 22:21) */}
-        <div className="timeline-scroll flex items-center gap-1.5 overflow-x-auto border-t border-[#F2EEE6] pt-2.5 pb-0.5 dark:border-[#212834]">
-          <span className="mr-1 shrink-0 text-[10px] font-semibold uppercase tracking-wider text-[#57534E] dark:text-[#9CA3AF]">
-            Canone:
-          </span>
-          {booksInSelectedTestament.map((book) => {
-            const isSelected = selectedBookIndex === book.index;
-            const hasSaved = mediaStats.booksPopulated.has(book.index);
-            return (
-              <button
-                key={book.index}
-                type="button"
-                onClick={() => {
-                  if (isSelected) {
-                    setSelectedBookIndex('ALL');
-                    setSelectedChapter('ALL');
-                  } else {
-                    setSelectedBookIndex(book.index);
-                    setSelectedChapter('ALL');
-                  }
-                }}
-                aria-pressed={isSelected}
-                title={`${book.name} (${book.chapters} capitoli)`}
-                className={`inline-flex min-h-[26px] shrink-0 items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-medium transition-all duration-150 cursor-pointer ${
-                  isSelected
-                    ? 'border-[#1E3A8A] bg-[#1E3A8A] text-white dark:border-[#D97706] dark:bg-[#D97706] dark:text-[#0D1117]'
-                    : hasSaved
-                    ? 'border-[#B45309]/45 bg-[#B45309]/10 text-[#92400E] hover:bg-[#B45309]/20 dark:border-[#F59E0B]/45 dark:bg-[#F59E0B]/15 dark:text-[#FCD34D]'
-                    : 'border-[#E5DFD3] bg-[#FBF9F5] text-[#57534E] hover:bg-[#F2EEE6] dark:border-[#2A313C] dark:bg-[#0D1117] dark:text-[#9CA3AF]'
-                }`}
-              >
-                {hasSaved && (
-                  <span
-                    className="h-1.5 w-1.5 rounded-full bg-current"
-                    aria-hidden="true"
-                  />
-                )}
-                <span>{book.abbr}</span>
-              </button>
-            );
-          })}
-        </div>
-      </div>
-
-      {/* Results / Canonical Entries List */}
-      {filteredEntries.length === 0 ? (
-        <div className="rounded-lg border border-[#E5DFD3] bg-[#FFFFFF] p-8 text-center dark:border-[#2A313C] dark:bg-[#161B22]">
-          <Sparkles
-            className="mx-auto h-7 w-7 text-[#B45309] dark:text-[#FBBF24]"
-            aria-hidden="true"
-          />
-          <h2 className="mt-2.5 font-serif text-xl font-semibold text-[#1C1917] dark:text-[#F3F0E8]">
-            {entries.length === 0
-              ? `Biblioteca pronta per ${activeNavRefLabel}`
-              : 'Nessuna risorsa trovata per i filtri selezionati'}
-          </h2>
-          <p className="mx-auto mt-1.5 max-w-lg text-xs sm:text-sm text-[#57534E] dark:text-[#9CA3AF]">
-            {entries.length === 0
-              ? 'L’archivio Bibbia Media copre tutti i 66 libri canonici da Genesi 1:1 a Rivelazione 22:21. Aggiungi adorazioni mattutine, video o più link sullo stesso versetto oppure importa un file JSON dedicato.'
-              : 'Prova a modificare il libro, il capitolo, il tipo di risorsa o il filtro sulle adorazioni mattutine dal 2000 a oggi.'}
-          </p>
-          <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5">
-            <button
-              type="button"
-              onClick={() => {
-                setEditingEntry(null);
-                setModalOpen(true);
-              }}
-              className="inline-flex min-h-[38px] items-center gap-1.5 rounded-md bg-[#1E3A8A] px-4 py-1.5 text-xs font-semibold text-white hover:bg-[#172E6E] dark:bg-[#D97706] dark:text-[#0D1117] dark:hover:bg-[#F59E0B] cursor-pointer"
-            >
-              <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>
-                {activeBookSpec
-                  ? `Aggiungi a ${activeNavRefLabel}`
-                  : 'Aggiungi prima risorsa'}
-              </span>
-            </button>
-            {hasActiveFilters && (
-              <button
-                type="button"
-                onClick={handleClearFilters}
-                className="inline-flex min-h-[38px] items-center gap-1.5 rounded-md border border-[#E5DFD3] px-4 py-1.5 text-xs font-medium text-[#1C1917] hover:bg-[#F2EEE6] dark:border-[#2A313C] dark:text-[#F3F0E8] cursor-pointer"
-              >
-                <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Mostra tutte le voci</span>
-              </button>
-            )}
-          </div>
-        </div>
-      ) : (
-        <div className="space-y-3" data-testid="bibbia-media-list">
-          {filteredEntries.map((entry) => {
-            const bookSpec = BIBLE_BOOK_BY_INDEX.get(entry.bookIndex);
-            const hasMultiLink = entry.links.length > 1;
-            const distinctTypes = Array.from(
-              new Set(entry.links.map((l) => l.type))
-            );
-
-            return (
-              <article
-                key={entry.id}
-                data-testid={`bibbia-media-entry-${entry.id}`}
-                className="animate-fade-slide-up rounded-lg border border-t-2 border-[#E5DFD3] border-t-[#1E3A8A] bg-[#FFFFFF] p-4 shadow-xs dark:border-[#2A313C] dark:border-t-[#D97706] dark:bg-[#161B22]"
-              >
-                {/* Entry Header */}
-                <div className="flex flex-wrap items-start justify-between gap-3">
-                  <div className="min-w-0 flex-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="inline-flex items-center rounded-full bg-[#1C1917] px-3 py-0.5 font-mono text-xs font-bold text-[#FBF9F5] dark:bg-[#F3F0E8] dark:text-[#0D1117]">
-                        {entry.referenceLabel}
-                      </span>
-                      {bookSpec && (
-                        <span className="text-xs font-medium text-[#57534E] dark:text-[#9CA3AF]">
-                          Scritture {bookSpec.testament} · Cap. {entry.chapter}/
-                          {bookSpec.chapters}
+              return (
+                <article
+                  key={entry.id}
+                  data-testid={`bibbia-media-entry-${entry.id}`}
+                  className="animate-fade-slide-up rounded-xl border border-t-2 border-[#E2E8F0] border-t-[#0F766E] bg-[#FFFFFF] p-4 shadow-xs transition-all duration-200 hover:shadow-md dark:border-[#334155] dark:border-t-[#14B8A6] dark:bg-[#1E293B]"
+                >
+                  {/* Entry Header */}
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="inline-flex items-center rounded-full bg-[#0F766E] px-3 py-0.5 font-mono text-xs font-bold text-white dark:bg-[#14B8A6] dark:text-[#0B1120]">
+                          <HighlightMatch
+                            text={entry.referenceLabel}
+                            query={qTrimmed}
+                          />
                         </span>
-                      )}
-                    </div>
-
-                    {/* Animated Resource Type Badges */}
-                    <div className="mt-2 flex flex-wrap items-center gap-1.5">
-                      {distinctTypes.map((typeKey) => {
-                        const meta = LINK_TYPE_META[typeKey];
-                        const Icon = meta.Icon;
-                        return (
-                          <span
-                            key={typeKey}
-                            className={`animate-tag-pop inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold transition-transform hover:scale-[1.03] ${meta.badgeClass}`}
-                          >
-                            <Icon className="h-3 w-3" aria-hidden="true" />
-                            <span>{meta.label}</span>
+                        {bookSpec && (
+                          <span className="text-xs font-medium text-[#64748B] dark:text-[#94A3B8]">
+                            Scritture {bookSpec.testament} · Cap. {entry.chapter}
+                            /{bookSpec.chapters}
                           </span>
-                        );
-                      })}
-                      {hasMultiLink && (
-                        <span className="animate-tag-pop inline-flex items-center gap-1 rounded-full border border-[#6D28D9]/35 bg-[#6D28D9]/10 px-2.5 py-0.5 text-[11px] font-semibold text-[#5B21B6] dark:border-[#A78BFA]/40 dark:bg-[#8B5CF6]/15 dark:text-[#DDD6FE]">
-                          Multi-link ({entry.links.length})
-                        </span>
+                        )}
+                        {entry.sourceDate && (
+                          <span className="rounded-full border border-[#E2E8F0] bg-[#F8FAFC] px-2.5 py-0.5 font-mono text-[11px] font-medium text-[#334155] dark:border-[#334155] dark:bg-[#111827] dark:text-[#CBD5E1]">
+                            <HighlightMatch
+                              text={entry.sourceDate}
+                              query={qTrimmed}
+                            />
+                          </span>
+                        )}
+                        {entry.duration && (
+                          <span className="font-mono text-[11px] text-[#D97706] dark:text-[#F59E0B]">
+                            ⏱ {entry.duration}
+                          </span>
+                        )}
+                      </div>
+
+                      {entry.entryTitle && (
+                        <h2 className="mt-2 font-serif text-lg sm:text-xl font-semibold text-[#0F172A] dark:text-[#F8FAFC]">
+                          <HighlightMatch
+                            text={entry.entryTitle}
+                            query={qTrimmed}
+                          />
+                        </h2>
                       )}
-                    </div>
-                  </div>
 
-                  <div className="flex shrink-0 items-center gap-1.5">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setEditingEntry(entry);
-                        setModalOpen(true);
-                      }}
-                      aria-label={`Modifica ${entry.referenceLabel}`}
-                      className="inline-flex min-h-[34px] items-center gap-1 rounded border border-[#E5DFD3] px-2.5 py-1 text-xs font-medium text-[#1C1917] hover:bg-[#F2EEE6] dark:border-[#2A313C] dark:text-[#F3F0E8] dark:hover:bg-[#212834] cursor-pointer"
-                    >
-                      <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
-                      <span>Modifica / +Link</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setDeleteTarget(entry)}
-                      aria-label={`Elimina ${entry.referenceLabel}`}
-                      className="inline-flex min-h-[34px] items-center gap-1 rounded px-2 py-1 text-xs font-medium text-[#9A3412] hover:bg-[#9A3412]/10 dark:text-[#FDBA74] dark:hover:bg-[#EA580C]/15 cursor-pointer"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                    </button>
-                  </div>
-                </div>
-
-                {/* Optional Entry-level Metadata (only rendered if present) */}
-                {(entry.mainTheme ||
-                  entry.keywords ||
-                  entry.linkedVerses ||
-                  entry.personalNotes) && (
-                  <div className="mt-3 grid grid-cols-1 gap-2 rounded-md border border-[#EBE6DF] bg-[#FBF9F5] p-3 text-xs dark:border-[#212834] dark:bg-[#0D1117] sm:grid-cols-2">
-                    {entry.mainTheme && (
-                      <div>
-                        <span className="font-semibold text-[#57534E] dark:text-[#9CA3AF]">
-                          Tema principale:{' '}
-                        </span>
-                        <span className="text-[#1C1917] dark:text-[#F3F0E8]">
-                          {entry.mainTheme}
-                        </span>
-                      </div>
-                    )}
-                    {entry.keywords && (
-                      <div>
-                        <span className="font-semibold text-[#57534E] dark:text-[#9CA3AF]">
-                          Parole chiave:{' '}
-                        </span>
-                        <span className="text-[#1C1917] dark:text-[#F3F0E8]">
-                          {entry.keywords}
-                        </span>
-                      </div>
-                    )}
-                    {entry.linkedVerses && (
-                      <div>
-                        <span className="font-semibold text-[#57534E] dark:text-[#9CA3AF]">
-                          Versetti collegati:{' '}
-                        </span>
-                        <span className="font-medium text-[#78350F] dark:text-[#FCD34D]">
-                          {entry.linkedVerses}
-                        </span>
-                      </div>
-                    )}
-                    {entry.personalNotes && (
-                      <div className="sm:col-span-2">
-                        <span className="font-semibold text-[#57534E] dark:text-[#9CA3AF]">
-                          Note personali:{' '}
-                        </span>
-                        <span className="text-[#44403C] dark:text-[#CBD5E1]">
-                          {entry.personalNotes}
-                        </span>
-                      </div>
-                    )}
-                  </div>
-                )}
-
-                {/* Chronological List of Links (oldest -> newest) */}
-                <div className="mt-3 space-y-2">
-                  {entry.links.map((link) => {
-                    const meta = LINK_TYPE_META[link.type];
-                    const Icon = meta.Icon;
-                    const yr = extractSourceYear(link.sourceDate);
-                    const isCopied = copiedLinkId === link.id;
-
-                    return (
-                      <div
-                        key={link.id}
-                        data-testid={`bibbia-media-link-${link.id}`}
-                        className="flex flex-col justify-between gap-2.5 rounded-md border border-[#E5DFD3] bg-[#FBF9F5] p-3 sm:flex-row sm:items-center dark:border-[#2A313C] dark:bg-[#0D1117]"
-                      >
-                        <div className="min-w-0 flex-1 space-y-1">
-                          <div className="flex flex-wrap items-center gap-1.5">
-                            <span
-                              className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-semibold ${meta.badgeClass}`}
-                            >
-                              <Icon className="h-3 w-3" aria-hidden="true" />
-                              <span>{meta.label}</span>
+                      {/* Resource Type Badges + Multi-link + Topic Tags */}
+                      {(distinctTypes.length > 0 ||
+                        hasMultiLink ||
+                        (entry.topicTags?.length ?? 0) > 0) && (
+                        <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                          {distinctTypes.map((typeKey) => {
+                            const meta = LINK_TYPE_META[typeKey];
+                            const Icon = meta.Icon;
+                            return (
+                              <span
+                                key={typeKey}
+                                className={`animate-tag-pop inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${meta.badgeClass}`}
+                              >
+                                <Icon className="h-3 w-3" aria-hidden="true" />
+                                <span>{meta.label}</span>
+                              </span>
+                            );
+                          })}
+                          {hasMultiLink && (
+                            <span className="animate-tag-pop inline-flex items-center gap-1 rounded-full border border-[#4F46E5]/35 bg-[#4F46E5]/10 px-2.5 py-0.5 text-[11px] font-semibold text-[#3730A3] dark:border-[#818CF8]/40 dark:bg-[#4F46E5]/20 dark:text-[#C7D2FE]">
+                              Multi-link ({entry.links.length})
                             </span>
-
-                            {link.sourceDate && (
-                              <span className="inline-flex items-center rounded-full border border-[#D6CEBE] bg-[#FFFFFF] px-2 py-0.5 font-mono text-[11px] font-semibold text-[#1C1917] dark:border-[#2A313C] dark:bg-[#161B22] dark:text-[#F3F0E8]">
-                                {link.sourceDate}
-                              </span>
-                            )}
-
-                            {link.type === 'adorazione_mattutina' &&
-                              yr !== null && (
+                          )}
+                          {(entry.topicTags ?? []).map((tag) => {
+                            const active = selectedTopic === tag.label;
+                            return (
+                              <button
+                                key={tag.id}
+                                type="button"
+                                onClick={() =>
+                                  setSelectedTopic(active ? 'ALL' : tag.label)
+                                }
+                                className={`animate-tag-pop inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold transition-all duration-200 hover:-translate-y-0.5 cursor-pointer ${
+                                  active
+                                    ? 'border-[#4F46E5] bg-[#4F46E5]/20 text-[#3730A3] dark:border-[#818CF8] dark:bg-[#4F46E5]/30 dark:text-[#C7D2FE]'
+                                    : 'border-[#4F46E5]/25 bg-[#4F46E5]/8 text-[#3730A3] hover:bg-[#4F46E5]/15 dark:border-[#818CF8]/35 dark:bg-[#4F46E5]/20 dark:text-[#C7D2FE]'
+                                }`}
+                              >
                                 <span
-                                  className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
-                                    yr >= 2000
-                                      ? 'bg-[#14532D]/12 text-[#14532D] dark:bg-[#22C55E]/15 dark:text-[#86EFAC]'
-                                      : 'bg-[#9A3412]/12 text-[#9A3412] dark:bg-[#EA580C]/15 dark:text-[#FDBA74]'
-                                  }`}
-                                >
-                                  {yr >= 2000 ? 'Dal 2000+' : 'Pre-2000'}
-                                </span>
-                              )}
-
-                            {link.duration && (
-                              <span className="font-mono text-[11px] text-[#57534E] dark:text-[#9CA3AF]">
-                                ⏱ {link.duration}
-                              </span>
-                            )}
-                          </div>
-
-                          {link.title && (
-                            <p className="text-sm font-semibold text-[#1C1917] dark:text-[#F3F0E8]">
-                              {link.title}
-                            </p>
-                          )}
-
-                          {(link.speaker ||
-                            link.publicationRef ||
-                            link.mainTheme ||
-                            link.keywords) && (
-                            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-[#57534E] dark:text-[#9CA3AF]">
-                              {link.speaker && (
-                                <span>Oratore: {link.speaker}</span>
-                              )}
-                              {link.publicationRef && (
-                                <span>Rif.: {link.publicationRef}</span>
-                              )}
-                              {link.mainTheme && (
-                                <span>Tema: {link.mainTheme}</span>
-                              )}
-                              {link.keywords && (
-                                <span>Parole chiave: {link.keywords}</span>
-                              )}
-                            </div>
-                          )}
-
-                          <p className="truncate font-mono text-[11px] text-[#1E3A8A] dark:text-[#93C5FD]">
-                            {link.url}
-                          </p>
-                        </div>
-
-                        <div className="flex shrink-0 items-center gap-1.5">
-                          <button
-                            type="button"
-                            onClick={() => handleCopyUrl(link.id, link.url)}
-                            className="inline-flex min-h-[34px] items-center gap-1 rounded-md border border-[#E5DFD3] bg-[#FFFFFF] px-2.5 py-1 text-xs font-medium text-[#1C1917] hover:bg-[#F2EEE6] dark:border-[#2A313C] dark:bg-[#161B22] dark:text-[#F3F0E8] dark:hover:bg-[#212834] cursor-pointer"
-                          >
-                            {isCopied ? (
-                              <>
-                                <Check
-                                  className="h-3.5 w-3.5 text-[#16A34A]"
+                                  className="h-1.5 w-1.5 rounded-full"
+                                  style={{ backgroundColor: tag.color }}
                                   aria-hidden="true"
                                 />
-                                <span>Copiato</span>
-                              </>
-                            ) : (
-                              <>
-                                <Copy className="h-3.5 w-3.5" aria-hidden="true" />
-                                <span>Copia</span>
-                              </>
-                            )}
-                          </button>
-
-                          <a
-                            href={link.url}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="inline-flex min-h-[34px] items-center gap-1 rounded-md bg-[#1E3A8A] px-3 py-1 text-xs font-semibold text-white hover:bg-[#172E6E] dark:bg-[#D97706] dark:text-[#0D1117] dark:hover:bg-[#F59E0B] transition-colors"
-                          >
-                            <span>Apri</span>
-                            <ExternalLink
-                              className="h-3.5 w-3.5"
-                              aria-hidden="true"
-                            />
-                          </a>
+                                <span>
+                                  <HighlightMatch
+                                    text={tag.label}
+                                    query={qTrimmed}
+                                  />
+                                </span>
+                              </button>
+                            );
+                          })}
                         </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              </article>
-            );
-          })}
-        </div>
-      )}
+                      )}
+                    </div>
 
-      <BibbiaMediaModal
-        isOpen={modalOpen}
-        editingEntry={editingEntry}
-        defaultBookIndex={
-          selectedBookIndex === 'ALL' ? 1 : selectedBookIndex
-        }
-        defaultChapter={selectedChapter === 'ALL' ? 1 : selectedChapter}
-        defaultVerseStart={
-          verseQuery.trim() ? Math.max(1, Number(verseQuery.trim()) || 1) : 1
-        }
-        onSave={handleSaveEntry}
-        onClose={() => {
-          setModalOpen(false);
-          setEditingEntry(null);
-        }}
-      />
+                    <div className="flex shrink-0 items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setEditingEntry(entry);
+                          setModalOpen(true);
+                        }}
+                        aria-label={`Modifica ${entry.referenceLabel}`}
+                        className="inline-flex min-h-[34px] items-center gap-1 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-2.5 py-1 text-xs font-medium text-[#0F172A] hover:bg-[#F1F5F9] dark:border-[#334155] dark:bg-[#111827] dark:text-[#F8FAFC] dark:hover:bg-[#334155] cursor-pointer"
+                      >
+                        <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span>Modifica / +Link</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setDeleteTarget(entry)}
+                        aria-label={`Elimina ${entry.referenceLabel}`}
+                        className="inline-flex min-h-[34px] items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium text-[#DC2626] hover:bg-[#DC2626]/10 dark:text-[#F87171] cursor-pointer"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                      </button>
+                    </div>
+                  </div>
 
-      <ConfirmDialog
-        isOpen={Boolean(deleteTarget)}
-        title="Eliminare questa voce da Bibbia Media?"
-        message={
-          deleteTarget
-            ? `Stai per rimuovere "${deleteTarget.referenceLabel}" (${deleteTarget.links.length} risorse collegate) dall'archivio Bibbia Media. La Cronologia Biblica non verrà modificata.`
-            : ''
-        }
-        confirmLabel="Elimina da Bibbia Media"
-        danger
-        onConfirm={handleConfirmDelete}
-        onCancel={() => setDeleteTarget(null)}
-      />
-    </section>
+                  {/* Optional Entry-level Metadata (only rendered when filled) */}
+                  {(entry.mainTheme ||
+                    entry.keywords ||
+                    entry.publicationRef ||
+                    entry.speaker ||
+                    entry.linkedVerses) && (
+                    <div className="mt-3 grid grid-cols-1 gap-2 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] p-3 text-xs dark:border-[#334155] dark:bg-[#111827] sm:grid-cols-2 lg:grid-cols-3">
+                      {entry.mainTheme && (
+                        <div>
+                          <span className="font-semibold text-[#475569] dark:text-[#94A3B8]">
+                            Tema principale:{' '}
+                          </span>
+                          <span className="text-[#0F172A] dark:text-[#F8FAFC]">
+                            <HighlightMatch
+                              text={entry.mainTheme}
+                              query={qTrimmed}
+                            />
+                          </span>
+                        </div>
+                      )}
+                      {entry.keywords && (
+                        <div>
+                          <span className="font-semibold text-[#475569] dark:text-[#94A3B8]">
+                            Parole chiave:{' '}
+                          </span>
+                          <span className="text-[#0F172A] dark:text-[#F8FAFC]">
+                            <HighlightMatch
+                              text={entry.keywords}
+                              query={qTrimmed}
+                            />
+                          </span>
+                        </div>
+                      )}
+                      {entry.publicationRef && (
+                        <div>
+                          <span className="font-semibold text-[#475569] dark:text-[#94A3B8]">
+                            Pubblicazione e rif.:{' '}
+                          </span>
+                          <span className="text-[#0F172A] dark:text-[#F8FAFC]">
+                            <HighlightMatch
+                              text={entry.publicationRef}
+                              query={qTrimmed}
+                            />
+                          </span>
+                        </div>
+                      )}
+                      {entry.speaker && (
+                        <div>
+                          <span className="font-semibold text-[#475569] dark:text-[#94A3B8]">
+                            Oratore / Presentatore:{' '}
+                          </span>
+                          <span className="text-[#0F172A] dark:text-[#F8FAFC]">
+                            <HighlightMatch
+                              text={entry.speaker}
+                              query={qTrimmed}
+                            />
+                          </span>
+                        </div>
+                      )}
+                      {entry.linkedVerses && (
+                        <div className="sm:col-span-2">
+                          <span className="font-semibold text-[#475569] dark:text-[#94A3B8]">
+                            Versetti collegati:{' '}
+                          </span>
+                          <span className="font-medium text-[#0F766E] dark:text-[#5EEAD4]">
+                            <HighlightMatch
+                              text={entry.linkedVerses}
+                              query={qTrimmed}
+                            />
+                          </span>
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  {/* Chronological List of Links (oldest -> newest) with URL Match Flagging */}
+                  {entry.links.length > 0 && (
+                    <div className="mt-3 space-y-2">
+                      {entry.links.map((link) => {
+                        const meta = LINK_TYPE_META[link.type];
+                        const Icon = meta.Icon;
+                        const yr = extractSourceYear(link.sourceDate);
+                        const isCopied = copiedLinkId === link.id;
+                        const isLinkMatched = matchedLinkIds.has(link.id);
+
+                        return (
+                          <div
+                            key={link.id}
+                            data-testid={`bibbia-media-link-${link.id}`}
+                            data-search-matched={
+                              isLinkMatched ? 'true' : 'false'
+                            }
+                            className={`flex flex-col justify-between gap-2.5 rounded-lg border p-3 transition-all duration-200 sm:flex-row sm:items-center ${
+                              isLinkMatched
+                                ? 'border-[#14B8A6] bg-[#14B8A6]/10 ring-2 ring-[#14B8A6]/25 dark:border-[#14B8A6] dark:bg-[#14B8A6]/15'
+                                : 'border-[#E2E8F0] bg-[#F8FAFC] dark:border-[#334155] dark:bg-[#111827]'
+                            }`}
+                          >
+                            <div className="min-w-0 flex-1 space-y-1">
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                <span
+                                  className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-semibold ${meta.badgeClass}`}
+                                >
+                                  <Icon
+                                    className="h-3 w-3"
+                                    aria-hidden="true"
+                                  />
+                                  <span>{meta.label}</span>
+                                </span>
+
+                                {link.sourceDate && (
+                                  <span className="inline-flex items-center rounded-full border border-[#CBD5E1] bg-[#FFFFFF] px-2 py-0.5 font-mono text-[11px] font-semibold text-[#0F172A] dark:border-[#334155] dark:bg-[#1E293B] dark:text-[#F8FAFC]">
+                                    <HighlightMatch
+                                      text={link.sourceDate}
+                                      query={qTrimmed}
+                                    />
+                                  </span>
+                                )}
+
+                                {link.type === 'adorazione_mattutina' &&
+                                  yr !== null && (
+                                    <span
+                                      className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                                        yr >= 2000
+                                          ? 'bg-[#0F766E]/12 text-[#0F766E] dark:bg-[#14B8A6]/15 dark:text-[#5EEAD4]'
+                                          : 'bg-[#D97706]/12 text-[#B45309] dark:bg-[#F59E0B]/15 dark:text-[#FCD34D]'
+                                      }`}
+                                    >
+                                      {yr >= 2000 ? 'Dal 2000+' : 'Pre-2000'}
+                                    </span>
+                                  )}
+
+                                {link.duration && (
+                                  <span className="font-mono text-[11px] text-[#D97706] dark:text-[#F59E0B]">
+                                    ⏱ {link.duration}
+                                  </span>
+                                )}
+
+                                {isLinkMatched && (
+                                  <span className="rounded-full bg-[#0F766E] px-2 py-0.5 text-[10px] font-semibold text-white dark:bg-[#14B8A6] dark:text-[#0B1120]">
+                                    Corrispondenza nel link
+                                  </span>
+                                )}
+                              </div>
+
+                              {link.title && (
+                                <p className="text-sm font-semibold text-[#0F172A] dark:text-[#F8FAFC]">
+                                  <HighlightMatch
+                                    text={link.title}
+                                    query={qTrimmed}
+                                  />
+                                </p>
+                              )}
+
+                              {(link.speaker ||
+                                link.publicationRef ||
+                                link.mainTheme ||
+                                link.keywords) && (
+                                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-[#475569] dark:text-[#94A3B8]">
+                                  {link.speaker && (
+                                    <span>
+                                      Oratore:{' '}
+                                      <HighlightMatch
+                                        text={link.speaker}
+                                        query={qTrimmed}
+                                      />
+                                    </span>
+                                  )}
+                                  {link.publicationRef && (
+                                    <span>
+                                      Rif.:{' '}
+                                      <HighlightMatch
+                                        text={link.publicationRef}
+                                        query={qTrimmed}
+                                      />
+                                    </span>
+                                  )}
+                                  {link.mainTheme && (
+                                    <span>
+                                      Tema:{' '}
+                                      <HighlightMatch
+                                        text={link.mainTheme}
+                                        query={qTrimmed}
+                                      />
+                                    </span>
+                                  )}
+                                  {link.keywords && (
+                                    <span>
+                                      Parole chiave:{' '}
+                                      <HighlightMatch
+                                        text={link.keywords}
+                                        query={qTrimmed}
+                                      />
+                                    </span>
+                                  )}
+                                </div>
+                              )}
+
+                              <p className="truncate font-mono text-[11px] text-[#0F766E] dark:text-[#5EEAD4]">
+                                <HighlightMatch
+                                  text={link.url}
+                                  query={qTrimmed}
+                                />
+                              </p>
+                            </div>
+
+                            <div className="flex shrink-0 items-center gap-1.5">
+                              <button
+                                type="button"
+                                onClick={() => handleCopyUrl(link.id, link.url)}
+                                className="inline-flex min-h-[34px] items-center gap-1 rounded-md border border-[#E2E8F0] bg-[#FFFFFF] px-2.5 py-1 text-xs font-medium text-[#0F172A] hover:bg-[#F1F5F9] dark:border-[#334155] dark:bg-[#1E293B] dark:text-[#F8FAFC] cursor-pointer"
+                              >
+                                {isCopied ? (
+                                  <>
+                                    <Check
+                                      className="h-3.5 w-3.5 text-[#14B8A6]"
+                                      aria-hidden="true"
+                                    />
+                                    <span>Copiato</span>
+                                  </>
+                                ) : (
+                                  <>
+                                    <Copy
+                                      className="h-3.5 w-3.5"
+                                      aria-hidden="true"
+                                    />
+                                    <span>Copia</span>
+                                  </>
+                                )}
+                              </button>
+
+                              <a
+                                href={link.url}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-flex min-h-[34px] items-center gap-1 rounded-md bg-[#0F766E] px-3 py-1 text-xs font-semibold text-white hover:bg-[#0D5F59] dark:bg-[#14B8A6] dark:text-[#0B1120] transition-colors"
+                              >
+                                <span>Apri</span>
+                                <ExternalLink
+                                  className="h-3.5 w-3.5"
+                                  aria-hidden="true"
+                                />
+                              </a>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+
+                  {/* Always-Available Personal Note Box (Inline Auto-Saving) */}
+                  <div className="mt-3 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] p-2.5 dark:border-[#334155] dark:bg-[#111827]">
+                    <label
+                      htmlFor={`bibbia-inline-note-${entry.id}`}
+                      className="flex items-center gap-1.5 text-[11px] font-semibold text-[#0F766E] dark:text-[#14B8A6]"
+                    >
+                      <FileText className="h-3 w-3" aria-hidden="true" />
+                      <span>La tua nota personale</span>
+                    </label>
+                    <textarea
+                      id={`bibbia-inline-note-${entry.id}`}
+                      rows={2}
+                      value={entry.personalNotes ?? ''}
+                      onChange={(e) =>
+                        handleInlineNoteChange(entry.id, e.target.value)
+                      }
+                      placeholder="Scrivi o modifica qui la tua nota personale (salvataggio automatico)..."
+                      className="mt-1.5 w-full rounded-md border border-[#CBD5E1] bg-[#FFFFFF] px-2.5 py-1.5 text-xs text-[#0F172A] placeholder:text-[#94A3B8] focus:border-[#0F766E] focus:outline-none dark:border-[#334155] dark:bg-[#1E293B] dark:text-[#F8FAFC]"
+                    />
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+        )}
+
+        <BibbiaMediaModal
+          isOpen={modalOpen}
+          editingEntry={editingEntry}
+          existingTopics={availableTopics.map(({ id, label, color }) => ({
+            id,
+            label,
+            color,
+          }))}
+          defaultBookIndex={
+            selectedBookIndex === 'ALL' ? 1 : selectedBookIndex
+          }
+          defaultChapter={selectedChapter === 'ALL' ? 1 : selectedChapter}
+          defaultVerseStart={
+            verseQuery.trim() ? Math.max(1, Number(verseQuery.trim()) || 1) : 1
+          }
+          onSave={handleSaveEntry}
+          onClose={() => {
+            setModalOpen(false);
+            setEditingEntry(null);
+          }}
+        />
+
+        <ConfirmDialog
+          isOpen={Boolean(deleteTarget)}
+          title="Eliminare questa scheda da Bibbia Media?"
+          message={
+            deleteTarget
+              ? `Stai per rimuovere "${deleteTarget.referenceLabel}" da Bibbia Media. La Cronologia Biblica non verrà modificata.`
+              : ''
+          }
+          confirmLabel="Elimina Scheda"
+          danger
+          onConfirm={handleConfirmDelete}
+          onCancel={() => setDeleteTarget(null)}
+        />
+      </section>
+    </div>
   );
 }

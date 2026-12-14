@@ -107,7 +107,7 @@ export function TimelineEventCard({
 
       {/* Card Surface: single-level elevation, top hairline color accent, NO left border */}
       <div
-        className={`flex min-w-0 flex-col justify-between rounded-lg border border-t-2 border-[#E5DFD3] bg-[#FFFFFF] shadow-xs transition-colors dark:border-[#2A313C] dark:bg-[#161B22] ${
+        className={`flex min-w-0 flex-col justify-between rounded-lg border border-t-2 border-[#E5DFD3] bg-[#FFFFFF] shadow-xs transition-all duration-200 ease-out hover:-translate-y-0.5 hover:shadow-sm dark:border-[#2A313C] dark:bg-[#161B22] ${
           layout === 'horizontal' ? 'h-full' : ''
         } ${palette.topAccentClass}`}
       >
@@ -245,17 +245,15 @@ export function TimelineEventCard({
                     type="button"
                     onClick={() => onSelectTagFilter(tag.label)}
                     title={`Filtra per etichetta "${tag.label}"`}
-                    style={{ animationDelay: `${Math.min(tagIdx * 24, 140)}ms` }}
-                    className={`animate-tag-pop inline-flex min-h-[28px] items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-medium transition-all duration-200 hover:scale-[1.04] active:scale-[0.97] cursor-pointer ${
+                    style={{ animationDelay: `${Math.min(tagIdx * 20, 120)}ms` }}
+                    className={`animate-tag-pop inline-flex min-h-[28px] items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-medium transition-all duration-200 ease-out hover:-translate-y-0.5 active:scale-[0.98] cursor-pointer ${
                       isTagActive
-                        ? 'border-[#1E3A8A] bg-[#1E3A8A]/10 text-[#1E3A8A] shadow-sm ring-2 ring-[#1E3A8A]/20 dark:border-[#FBBF24] dark:bg-[#FBBF24]/15 dark:text-[#FCD34D] dark:ring-[#FBBF24]/25'
-                        : 'border-[#E5DFD3] bg-[#FBF9F5] text-[#44403C] hover:border-[#9CA3AF] hover:bg-[#F2EEE6] dark:border-[#2A313C] dark:bg-[#0D1117] dark:text-[#CBD5E1] dark:hover:border-[#4B5563] dark:hover:bg-[#212834]'
+                        ? 'border-[#1E3A8A]/55 bg-[#1E3A8A]/10 text-[#1E3A8A] shadow-xs dark:border-[#FBBF24]/55 dark:bg-[#FBBF24]/12 dark:text-[#FCD34D]'
+                        : 'border-[#E5DFD3]/90 bg-[#FBF9F5]/85 text-[#44403C] hover:border-[#9CA3AF] hover:bg-[#F2EEE6] dark:border-[#2A313C] dark:bg-[#0D1117]/85 dark:text-[#CBD5E1] dark:hover:border-[#4B5563] dark:hover:bg-[#212834]'
                     }`}
                   >
                     <span
-                      className={`h-2 w-2 shrink-0 rounded-full ${
-                        isTagActive ? 'animate-pulse ring-2 ring-current/30' : ''
-                      }`}
+                      className="h-1.5 w-1.5 shrink-0 rounded-full"
                       style={{ backgroundColor: tag.color }}
                       aria-hidden="true"
                     />
