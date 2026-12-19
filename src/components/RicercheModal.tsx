@@ -14,6 +14,7 @@ import type {
   RicercheCategory,
   RicercheChartPoint,
   RicercheEntry,
+  RicercheImage,
   RicercheTag,
 } from '../types/ricerche';
 import type { ComputedTimelineEvent } from '../types/timeline';
@@ -23,6 +24,7 @@ import {
   RICERCHE_TAG_COLORS,
   isSafeExternalUrl,
 } from '../utils/ricercheStorage';
+import { RicercheMultiImageEditor } from './RicercheMultiImageEditor';
 
 interface RicercheModalProps {
   isOpen: boolean;
@@ -57,6 +59,7 @@ export function RicercheModal({
   const [keywords, setKeywords] = useState('');
   const [mediaUrl, setMediaUrl] = useState('');
   const [mediaCaption, setMediaCaption] = useState('');
+  const [images, setImages] = useState<RicercheImage[]>([]);
   const [sourceRef, setSourceRef] = useState('');
   const [routeOrRegion, setRouteOrRegion] = useState('');
   const [roleOrEpoch, setRoleOrEpoch] = useState('');
@@ -82,6 +85,13 @@ export function RicercheModal({
       setKeywords(editingEntry.keywords ?? '');
       setMediaUrl(editingEntry.mediaUrl ?? '');
       setMediaCaption(editingEntry.mediaCaption ?? '');
+      setImages(
+        editingEntry.images
+          ? [...editingEntry.images]
+              .sort((a, b) => a.order - b.order)
+              .map((img, idx) => ({ ...img, order: idx }))
+          : []
+      );
       setSourceRef(editingEntry.sourceRef ?? '');
       setRouteOrRegion(editingEntry.routeOrRegion ?? '');
       setRoleOrEpoch(editingEntry.roleOrEpoch ?? '');
@@ -100,6 +110,7 @@ export function RicercheModal({
       setKeywords('');
       setMediaUrl('');
       setMediaCaption('');
+      setImages([]);
       setSourceRef('');
       setRouteOrRegion('');
       setRoleOrEpoch('');
@@ -211,6 +222,17 @@ export function RicercheModal({
       }))
       .filter((pt) => pt.label.length > 0 && Number.isFinite(pt.value));
 
+    const cleanImages: RicercheImage[] = images.map((img, idx) => {
+      const cap = img.caption?.trim();
+      return {
+        id: img.id,
+        dataUrl: img.dataUrl,
+        name: img.name,
+        ...(cap ? { caption: cap } : {}),
+        order: idx,
+      };
+    });
+
     const nowIso = new Date().toISOString();
     const entry: RicercheEntry = {
       id:
@@ -223,6 +245,7 @@ export function RicercheModal({
       ...(keywords.trim() ? { keywords: keywords.trim() } : {}),
       ...(cleanUrl ? { mediaUrl: cleanUrl } : {}),
       ...(mediaCaption.trim() ? { mediaCaption: mediaCaption.trim() } : {}),
+      ...(cleanImages.length > 0 ? { images: cleanImages } : {}),
       ...(sourceRef.trim() ? { sourceRef: sourceRef.trim() } : {}),
       ...(routeOrRegion.trim() ? { routeOrRegion: routeOrRegion.trim() } : {}),
       ...(roleOrEpoch.trim() ? { roleOrEpoch: roleOrEpoch.trim() } : {}),
@@ -567,6 +590,9 @@ export function RicercheModal({
               className="mt-1.5 w-full rounded-md border border-[#D6CEBE] bg-[#FBF9F5] p-3 text-sm text-[#1C1917] placeholder:text-[#78716C] focus:border-[#1E3A8A] focus:outline-none focus:ring-2 focus:ring-[#1E3A8A]/20 dark:border-[#2A313C] dark:bg-[#0D1117] dark:text-[#F3F0E8] dark:placeholder:text-[#6B7280] dark:focus:border-[#D97706]"
             />
           </div>
+
+          {/* Direct Multi-Image Upload / Drag-Drop / Clipboard Paste */}
+          <RicercheMultiImageEditor images={images} onChange={setImages} />
 
           {/* Media Link / Image + Caption + Source */}
           <div className="grid grid-cols-1 gap-3 border-t border-[#EBE6DF] pt-4 sm:grid-cols-2 dark:border-[#2A313C]">

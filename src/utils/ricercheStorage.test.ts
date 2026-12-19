@@ -205,3 +205,67 @@ test('filterRicercheEntries filters by category, tag, note, scripture, and linke
     1
   );
 });
+
+test('multi-image validation, normalization, JSON round-trip, and caption search work safely', async () => {
+  const { isSafeImageDataUrl } = await import('./ricercheStorage.ts');
+  const { reorderImages, sanitizeDownloadFilename } = await import(
+    './ricercheImageUtils.ts'
+  );
+
+  const samplePng =
+    'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
+  const sampleWebp =
+    'data:image/webp;base64,UklGRh4AAABXRUJQVlA4TBEAAAAvAAAAAAfQ//73v/+BiOh/AAA=';
+
+  assert.equal(isSafeImageDataUrl(samplePng), true);
+  assert.equal(isSafeImageDataUrl(sampleWebp), true);
+  assert.equal(isSafeImageDataUrl('data:text/html;base64,PHNjcmlwdD4='), false);
+  assert.equal(isSafeImageDataUrl('javascript:alert(1)'), false);
+
+  const normalized = normalizeRicercheEntry({
+    id: 'multi_1',
+    category: 'mappe',
+    title: 'Mappe Paolo',
+    images: [
+      { id: 'b', dataUrl: sampleWebp, name: 'seconda.webp', caption: 'Secondo viaggio', order: 2 },
+      { id: 'bad', dataUrl: 'data:text/html;base64,PHNjcmlwdD4=', name: 'bad.html', order: 1 },
+      { id: 'a', dataUrl: samplePng, name: 'prima.png', caption: 'Primo viaggio', order: 0 },
+    ],
+    personalNotes: '',
+    tags: [],
+  });
+
+  assert.ok(normalized);
+  assert.equal(normalized?.images?.length, 2);
+  assert.equal(normalized?.images?.[0].id, 'a');
+  assert.equal(normalized?.images?.[0].order, 0);
+  assert.equal(normalized?.images?.[1].id, 'b');
+  assert.equal(normalized?.images?.[1].order, 1);
+
+  const reordered = reorderImages(normalized!.images!, 1, 0);
+  assert.equal(reordered[0].id, 'b');
+  assert.equal(reordered[0].order, 0);
+  assert.equal(reordered[1].id, 'a');
+  assert.equal(reordered[1].order, 1);
+
+  const imported = validateImportedRicercheJson({
+    library: 'Ricerche',
+    version: 2,
+    entries: [normalized],
+  });
+  assert.equal(imported.ok, true);
+  if (imported.ok) {
+    assert.equal(imported.entries[0].images?.length, 2);
+    assert.equal(
+      filterRicercheEntries(imported.entries, {
+        category: 'ALL',
+        query: 'Secondo viaggio',
+        tagLabel: 'ALL',
+      }).length,
+      1
+    );
+  }
+
+  assert.equal(sanitizeDownloadFilename('Mappa / Esodo?.png', samplePng), 'Mappa _ Esodo_.png');
+});
+

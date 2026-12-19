@@ -19,6 +19,7 @@ import type {
   RicercheCategory,
   RicercheEntry,
   RicercheFilterCategory,
+  RicercheImage,
   RicercheTag,
 } from '../types/ricerche';
 import type { ComputedTimelineEvent } from '../types/timeline';
@@ -36,6 +37,7 @@ import {
   validateImportedRicercheJson,
 } from '../utils/ricercheStorage';
 import { ConfirmDialog } from './ConfirmDialog';
+import { RicercheLightbox } from './RicercheLightbox';
 import { RicercheModal } from './RicercheModal';
 
 interface RicercheViewProps {
@@ -104,6 +106,96 @@ function RicercheImagePreview({
   );
 }
 
+function RicercheCardGallery({
+  entryTitle,
+  images,
+  onOpenLightbox,
+}: {
+  entryTitle: string;
+  images: RicercheImage[];
+  onOpenLightbox: (index: number) => void;
+}) {
+  const [activeIdx, setActiveIdx] = useState(0);
+  const safeIdx = Math.min(activeIdx, Math.max(0, images.length - 1));
+  const current = images[safeIdx];
+  if (!current) return null;
+
+  return (
+    <div
+      className="space-y-1.5"
+      data-testid="ricerche-card-gallery"
+    >
+      <figure className="overflow-hidden rounded-md border border-[#E5DFD3] bg-[#FBF9F5] dark:border-[#2A313C] dark:bg-[#0D1117]">
+        <button
+          type="button"
+          onClick={() => onOpenLightbox(safeIdx)}
+          aria-label={`Apri immagine ${safeIdx + 1} di ${images.length} di "${entryTitle}" a schermo intero`}
+          data-testid="ricerche-card-cover-btn"
+          className="group relative block w-full overflow-hidden bg-[#F2EEE6] dark:bg-[#11161F] cursor-zoom-in"
+        >
+          <img
+            src={current.dataUrl}
+            alt={current.caption || current.name || entryTitle}
+            className="h-44 w-full object-contain transition-transform duration-200 group-hover:scale-[1.02]"
+          />
+          <span
+            data-testid="ricerche-card-gallery-counter"
+            className="absolute right-2 top-2 rounded bg-[#1C1917]/75 px-2 py-0.5 font-mono text-[11px] font-semibold tabular-nums text-white shadow-xs"
+          >
+            {safeIdx + 1}/{images.length}
+          </span>
+        </button>
+        {(current.caption || images.length > 1) && (
+          <figcaption className="flex items-center justify-between gap-2 px-2.5 py-1.5 text-[11px] text-[#57534E] dark:text-[#9CA3AF]">
+            <span className="truncate">
+              {current.caption || current.name}
+            </span>
+            <button
+              type="button"
+              onClick={() => onOpenLightbox(safeIdx)}
+              className="shrink-0 font-semibold text-[#1E3A8A] hover:underline dark:text-[#FCD34D] cursor-pointer"
+            >
+              Ingrandisci
+            </button>
+          </figcaption>
+        )}
+      </figure>
+
+      {images.length > 1 && (
+        <div
+          className="timeline-scroll flex items-center gap-1.5 overflow-x-auto pb-0.5"
+          aria-label="Miniature immagini della scheda"
+        >
+          {images.map((img, idx) => {
+            const active = idx === safeIdx;
+            return (
+              <button
+                key={img.id}
+                type="button"
+                onClick={() => setActiveIdx(idx)}
+                aria-label={`Anteprima immagine ${idx + 1}: ${img.caption || img.name}`}
+                aria-pressed={active}
+                data-testid={`ricerche-card-thumb-${idx}`}
+                className={`relative h-11 w-14 shrink-0 overflow-hidden rounded border-2 transition-all cursor-pointer ${
+                  active
+                    ? 'border-[#1E3A8A] dark:border-[#FBBF24] opacity-100'
+                    : 'border-[#E5DFD3] dark:border-[#2A313C] opacity-70 hover:opacity-100'
+                }`}
+              >
+                <img
+                  src={img.dataUrl}
+                  alt=""
+                  className="h-full w-full object-cover"
+                />
+              </button>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function RicercheView({
   timelineEvents,
   externalOpenAddSignal = 0,
@@ -130,6 +222,10 @@ export function RicercheView({
   const [modalOpen, setModalOpen] = useState(false);
   const [editingEntry, setEditingEntry] = useState<RicercheEntry | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<RicercheEntry | null>(null);
+  const [lightboxState, setLightboxState] = useState<{
+    entryId: string;
+    index: number;
+  } | null>(null);
 
   const isFirstRender = useRef(true);
   const lastExternalSignal = useRef(externalOpenAddSignal);
@@ -273,15 +369,41 @@ export function RicercheView({
   const handleConfirmDelete = () => {
     if (!deleteTarget) return;
     setEntries((prev) => prev.filter((item) => item.id !== deleteTarget.id));
+    if (lightboxState?.entryId === deleteTarget.id) {
+      setLightboxState(null);
+    }
     setDeleteTarget(null);
   };
+
+  const handleRemoveImageFromEntry = (entryId: string, imageId: string) => {
+    const nowIso = new Date().toISOString();
+    setEntries((prev) =>
+      prev.map((item) => {
+        if (item.id !== entryId) return item;
+        const remaining = (item.images ?? [])
+          .filter((img) => img.id !== imageId)
+          .map((img, idx) => ({ ...img, order: idx }));
+        if (remaining.length === 0) {
+          const rest = { ...item };
+          delete rest.images;
+          return { ...rest, updatedAt: nowIso };
+        }
+        return { ...item, images: remaining, updatedAt: nowIso };
+      })
+    );
+  };
+
+  const activeLightboxEntry = lightboxState
+    ? entries.find((item) => item.id === lightboxState.entryId) ?? null
+    : null;
+  const activeLightboxImages = activeLightboxEntry?.images ?? [];
 
   const handleExportJson = () => {
     try {
       const payload = {
         exportedAt: new Date().toISOString(),
         library: 'Ricerche',
-        version: 1,
+        version: 2,
         entries,
       };
       const blob = new Blob([JSON.stringify(payload, null, 2)], {
@@ -828,7 +950,18 @@ export function RicercheView({
                       </dl>
                     )}
 
-                    {/* Image or link preview */}
+                    {/* Direct Multi-Image Gallery (offline, localStorage) */}
+                    {entry.images && entry.images.length > 0 && (
+                      <RicercheCardGallery
+                        entryTitle={entry.title}
+                        images={entry.images}
+                        onOpenLightbox={(index) =>
+                          setLightboxState({ entryId: entry.id, index })
+                        }
+                      />
+                    )}
+
+                    {/* Legacy external image or link preview */}
                     {entry.mediaUrl && isSafeExternalUrl(entry.mediaUrl) && (
                       <RicercheImagePreview
                         url={entry.mediaUrl}
@@ -981,6 +1114,35 @@ export function RicercheView({
         onConfirm={handleConfirmDelete}
         onCancel={() => setDeleteTarget(null)}
       />
+
+      {lightboxState &&
+        activeLightboxEntry &&
+        activeLightboxImages.length > 0 && (
+          <RicercheLightbox
+            entryTitle={activeLightboxEntry.title}
+            images={activeLightboxImages}
+            activeIndex={lightboxState.index}
+            onChangeIndex={(nextIdx) =>
+              setLightboxState((curr) =>
+                curr ? { ...curr, index: nextIdx } : null
+              )
+            }
+            onRemoveImage={(imageId) => {
+              const nextLen = activeLightboxImages.length - 1;
+              handleRemoveImageFromEntry(activeLightboxEntry.id, imageId);
+              if (nextLen <= 0) {
+                setLightboxState(null);
+              } else {
+                setLightboxState((curr) =>
+                  curr
+                    ? { ...curr, index: Math.min(curr.index, nextLen - 1) }
+                    : null
+                );
+              }
+            }}
+            onClose={() => setLightboxState(null)}
+          />
+        )}
     </div>
   );
 }

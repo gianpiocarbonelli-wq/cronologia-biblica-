@@ -20,6 +20,14 @@ export interface RicercheChartPoint {
   color?: string;
 }
 
+export interface RicercheImage {
+  id: string;
+  dataUrl: string;
+  name: string;
+  caption?: string;
+  order: number;
+}
+
 export interface RicercheEntry {
   id: string;
   category: RicercheCategory;
@@ -29,6 +37,8 @@ export interface RicercheEntry {
   keywords?: string;
   mediaUrl?: string;
   mediaCaption?: string;
+  /** Immagini caricate direttamente in locale (compresse in data URL) */
+  images?: RicercheImage[];
   sourceRef?: string;
   /** Mappe: regione, rotta o confini geografici */
   routeOrRegion?: string;

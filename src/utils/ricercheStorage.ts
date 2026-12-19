@@ -4,6 +4,7 @@ import type {
   RicercheChartPoint,
   RicercheEntry,
   RicercheFilterCategory,
+  RicercheImage,
   RicercheTag,
 } from '../types/ricerche';
 
@@ -126,6 +127,42 @@ export function isLikelyImageUrl(value?: string): boolean {
   }
 }
 
+const SAFE_IMAGE_DATA_URL_RE =
+  /^data:image\/(?:png|jpe?g|webp|gif|svg\+xml);base64,[A-Za-z0-9+/=\s]+$/i;
+
+export function isSafeImageDataUrl(value: string): boolean {
+  const trimmed = value.trim();
+  if (!trimmed) return false;
+  return SAFE_IMAGE_DATA_URL_RE.test(trimmed);
+}
+
+function sanitizeImages(raw: unknown): RicercheImage[] | undefined {
+  if (!Array.isArray(raw)) return undefined;
+  const collected: RicercheImage[] = [];
+  for (let i = 0; i < raw.length; i++) {
+    const item = raw[i] as Partial<RicercheImage> | null;
+    if (!item || typeof item !== 'object') continue;
+    const rawDataUrl = typeof item.dataUrl === 'string' ? item.dataUrl.trim() : '';
+    if (!rawDataUrl || !isSafeImageDataUrl(rawDataUrl)) continue;
+    const id = sanitizeOptionalString(item.id) ?? `rimg_${i}_${Date.now()}`;
+    const name = sanitizeOptionalString(item.name) ?? `immagine-${i + 1}`;
+    const caption = sanitizeOptionalString(item.caption);
+    const rawOrder: unknown = item.order;
+    const order =
+      typeof rawOrder === 'number' && Number.isFinite(rawOrder) ? rawOrder : i;
+    collected.push({
+      id,
+      dataUrl: rawDataUrl,
+      name,
+      ...(caption ? { caption } : {}),
+      order,
+    });
+  }
+  if (collected.length === 0) return undefined;
+  collected.sort((a, b) => a.order - b.order);
+  return collected.map((img, idx) => ({ ...img, order: idx }));
+}
+
 function sanitizeOptionalString(value: unknown): string | undefined {
   if (typeof value !== 'string') return undefined;
   const trimmed = value.trim();
@@ -226,6 +263,7 @@ export function normalizeRicercheEntry(
   const bodyText = sanitizeOptionalString(obj.bodyText);
   const linkedEventIds = sanitizeStringArray(obj.linkedEventIds);
   const linkedEventsNote = sanitizeOptionalString(obj.linkedEventsNote);
+  const images = sanitizeImages(obj.images);
 
   return {
     id,
@@ -236,6 +274,7 @@ export function normalizeRicercheEntry(
     ...(keywords ? { keywords } : {}),
     ...(mediaUrl ? { mediaUrl } : {}),
     ...(mediaCaption ? { mediaCaption } : {}),
+    ...(images ? { images } : {}),
     ...(sourceRef ? { sourceRef } : {}),
     ...(routeOrRegion ? { routeOrRegion } : {}),
     ...(roleOrEpoch ? { roleOrEpoch } : {}),
@@ -300,7 +339,7 @@ export function saveRicercheEntries(entries: RicercheEntry[]): {
     return {
       ok: false,
       error: isQuota
-        ? 'Spazio di archiviazione del browser esaurito: scarica un backup JSON di Ricerche ed elimina eventuali voci pesanti.'
+        ? 'Spazio di archiviazione del browser esaurito: scarica un backup JSON di Ricerche e rimuovi alcune immagini pesanti o schede superflue.'
         : 'Errore durante il salvataggio locale della sezione Ricerche.',
     };
   }
@@ -405,6 +444,9 @@ export function filterRicercheEntries(
       const chartText = (entry.chartPoints ?? [])
         .map((pt) => `${pt.label} ${pt.value} ${pt.unit ?? ''}`)
         .join(' ');
+      const imagesText = (entry.images ?? [])
+        .map((img) => `${img.name} ${img.caption ?? ''}`)
+        .join(' ');
       const haystack = [
         RICERCHE_CATEGORY_MAP[entry.category].label,
         entry.title,
@@ -413,6 +455,7 @@ export function filterRicercheEntries(
         entry.keywords ?? '',
         entry.mediaUrl ?? '',
         entry.mediaCaption ?? '',
+        imagesText,
         entry.sourceRef ?? '',
         entry.routeOrRegion ?? '',
         entry.roleOrEpoch ?? '',
