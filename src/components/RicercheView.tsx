@@ -5,7 +5,9 @@ import {
   Compass,
   Download,
   ExternalLink,
+  Eye,
   Image as ImageIcon,
+  Network,
   Pencil,
   Plus,
   RotateCcw,
@@ -16,6 +18,7 @@ import {
   X,
 } from 'lucide-react';
 import type {
+  ConceptMapData,
   RicercheCategory,
   RicercheEntry,
   RicercheFilterCategory,
@@ -37,6 +40,7 @@ import {
   validateImportedRicercheJson,
 } from '../utils/ricercheStorage';
 import { ConfirmDialog } from './ConfirmDialog';
+import { RicercheConceptMapModal } from './RicercheConceptMapModal';
 import { RicercheLightbox } from './RicercheLightbox';
 import { RicercheModal } from './RicercheModal';
 
@@ -226,6 +230,10 @@ export function RicercheView({
     entryId: string;
     index: number;
   } | null>(null);
+  const [conceptMapModalState, setConceptMapModalState] = useState<{
+    entryId: string;
+    mode: 'read' | 'edit';
+  } | null>(null);
 
   const isFirstRender = useRef(true);
   const lastExternalSignal = useRef(externalOpenAddSignal);
@@ -397,6 +405,22 @@ export function RicercheView({
     ? entries.find((item) => item.id === lightboxState.entryId) ?? null
     : null;
   const activeLightboxImages = activeLightboxEntry?.images ?? [];
+
+  const activeConceptMapEntry = conceptMapModalState
+    ? entries.find((item) => item.id === conceptMapModalState.entryId) ?? null
+    : null;
+
+  const handleSaveEntryConceptMap = (entryId: string, updated: ConceptMapData) => {
+    const nowIso = new Date().toISOString();
+    setEntries((prev) =>
+      prev.map((item) =>
+        item.id === entryId
+          ? { ...item, conceptMap: updated, updatedAt: nowIso }
+          : item
+      )
+    );
+    setConceptMapModalState(null);
+  };
 
   const handleExportJson = () => {
     try {
@@ -950,6 +974,69 @@ export function RicercheView({
                       </dl>
                     )}
 
+                    {/* Visual Concept Map / Annotations Summary */}
+                    {entry.conceptMap && (
+                      <div
+                        data-testid="ricerche-card-concept-map"
+                        className="overflow-hidden rounded-md border border-[#E5DFD3] bg-[#FBF9F5] p-2.5 dark:border-[#2A313C] dark:bg-[#0D1117]"
+                      >
+                        <div className="flex items-center gap-2.5">
+                          {entry.conceptMap.centerImage ? (
+                            <img
+                              src={entry.conceptMap.centerImage}
+                              alt={entry.conceptMap.centerImageName || entry.title}
+                              className="h-12 w-16 shrink-0 rounded border border-[#D6CEBE] object-cover dark:border-[#2A313C]"
+                            />
+                          ) : (
+                            <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-[#1E3A8A]/10 text-[#1E3A8A] dark:bg-[#D97706]/20 dark:text-[#FCD34D]">
+                              <Network className="h-4.5 w-4.5" aria-hidden="true" />
+                            </span>
+                          )}
+                          <div className="min-w-0 flex-1">
+                            <p className="text-xs font-semibold text-[#1C1917] dark:text-[#F3F0E8]">
+                              Mappa Concettuale
+                            </p>
+                            <p className="text-[11px] text-[#57534E] dark:text-[#9CA3AF]">
+                              {entry.conceptMap.nodes.length}{' '}
+                              {entry.conceptMap.nodes.length === 1
+                                ? 'riquadro annotato'
+                                : 'riquadri annotati'}
+                            </p>
+                          </div>
+                        </div>
+                        <div className="mt-2 flex flex-wrap gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setConceptMapModalState({
+                                entryId: entry.id,
+                                mode: 'read',
+                              })
+                            }
+                            data-testid="ricerche-card-concept-read-btn"
+                            className="inline-flex min-h-[32px] flex-1 items-center justify-center gap-1 rounded border border-[#D6CEBE] bg-[#FFFFFF] px-2.5 text-xs font-medium text-[#1C1917] hover:bg-[#F2EEE6] dark:border-[#2A313C] dark:bg-[#161B22] dark:text-[#F3F0E8] cursor-pointer"
+                          >
+                            <Eye className="h-3.5 w-3.5" aria-hidden="true" />
+                            <span>Visualizza Mappa</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setConceptMapModalState({
+                                entryId: entry.id,
+                                mode: 'edit',
+                              })
+                            }
+                            data-testid="ricerche-card-concept-edit-btn"
+                            className="inline-flex min-h-[32px] flex-1 items-center justify-center gap-1 rounded bg-[#1E3A8A] px-2.5 text-xs font-semibold text-white hover:bg-[#1D4ED8] dark:bg-[#D97706] dark:text-[#0D1117] cursor-pointer"
+                          >
+                            <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                            <span>Modifica Mappa</span>
+                          </button>
+                        </div>
+                      </div>
+                    )}
+
                     {/* Direct Multi-Image Gallery (offline, localStorage) */}
                     {entry.images && entry.images.length > 0 && (
                       <RicercheCardGallery
@@ -1141,6 +1228,24 @@ export function RicercheView({
               }
             }}
             onClose={() => setLightboxState(null)}
+          />
+        )}
+
+      {conceptMapModalState &&
+        activeConceptMapEntry &&
+        activeConceptMapEntry.conceptMap && (
+          <RicercheConceptMapModal
+            isOpen={true}
+            entryTitle={activeConceptMapEntry.title}
+            categoryLabel={
+              RICERCHE_CATEGORY_MAP[activeConceptMapEntry.category].label
+            }
+            initialData={activeConceptMapEntry.conceptMap}
+            initialMode={conceptMapModalState.mode}
+            onSave={(updated) =>
+              handleSaveEntryConceptMap(activeConceptMapEntry.id, updated)
+            }
+            onClose={() => setConceptMapModalState(null)}
           />
         )}
     </div>

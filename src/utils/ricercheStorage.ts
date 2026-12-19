@@ -1,4 +1,6 @@
 import type {
+  ConceptMapData,
+  ConceptMapNode,
   RicercheCategory,
   RicercheCategoryMeta,
   RicercheChartPoint,
@@ -163,6 +165,83 @@ function sanitizeImages(raw: unknown): RicercheImage[] | undefined {
   return collected.map((img, idx) => ({ ...img, order: idx }));
 }
 
+function sanitizeImageRef(raw: unknown): string | undefined {
+  if (typeof raw !== 'string') return undefined;
+  const trimmed = raw.trim();
+  if (!trimmed) return undefined;
+  if (isSafeImageDataUrl(trimmed) || isSafeExternalUrl(trimmed)) {
+    return trimmed;
+  }
+  return undefined;
+}
+
+function clampCoord(raw: unknown, fallback: number, min = 4, max = 96): number {
+  const num =
+    typeof raw === 'number'
+      ? raw
+      : typeof raw === 'string' && raw.trim() !== ''
+      ? Number(raw)
+      : NaN;
+  if (!Number.isFinite(num)) return fallback;
+  return Math.min(max, Math.max(min, Number(num.toFixed(2))));
+}
+
+function sanitizeHexColor(raw: unknown): string | undefined {
+  if (typeof raw !== 'string') return undefined;
+  const trimmed = raw.trim();
+  return /^#[0-9a-fA-F]{3,8}$/.test(trimmed) ? trimmed : undefined;
+}
+
+function sanitizeConceptMap(raw: unknown): ConceptMapData | undefined {
+  if (!raw || typeof raw !== 'object') return undefined;
+  const obj = raw as Record<string, unknown>;
+  const rawNodes = Array.isArray(obj.nodes) ? obj.nodes : [];
+  const nodes: ConceptMapNode[] = [];
+
+  for (let i = 0; i < rawNodes.length; i++) {
+    const item = rawNodes[i] as Partial<ConceptMapNode> | null;
+    if (!item || typeof item !== 'object') continue;
+    const id = sanitizeOptionalString(item.id) ?? `cmnode_${i}_${Date.now()}`;
+    const title = typeof item.title === 'string' ? item.title : `Dettaglio ${i + 1}`;
+    const description = typeof item.description === 'string' ? item.description : '';
+    const secondaryImage = sanitizeImageRef(item.secondaryImage);
+    const arrowColor = sanitizeHexColor(item.arrowColor);
+    nodes.push({
+      id,
+      title,
+      description,
+      ...(secondaryImage ? { secondaryImage } : {}),
+      x: clampCoord(item.x, 50, 4, 96),
+      y: clampCoord(item.y, 50, 4, 96),
+      targetX: clampCoord(item.targetX, 50, 4, 96),
+      targetY: clampCoord(item.targetY, 50, 4, 96),
+      ...(arrowColor ? { arrowColor } : {}),
+    });
+  }
+
+  const centerImage = sanitizeImageRef(obj.centerImage);
+  const centerImageName = sanitizeOptionalString(obj.centerImageName);
+  const arrowColor = sanitizeHexColor(obj.arrowColor) ?? '#1E3A8A';
+  const showArrows =
+    typeof obj.showArrows === 'boolean' ? obj.showArrows : true;
+  const centerScale = clampCoord(obj.centerScale, 100, 50, 180);
+  const centerOffsetX = clampCoord(obj.centerOffsetX, 0, -40, 40);
+  const centerOffsetY = clampCoord(obj.centerOffsetY, 0, -40, 40);
+
+  if (!centerImage && nodes.length === 0) return undefined;
+
+  return {
+    ...(centerImage ? { centerImage } : {}),
+    ...(centerImageName ? { centerImageName } : {}),
+    centerScale,
+    centerOffsetX,
+    centerOffsetY,
+    showArrows,
+    arrowColor,
+    nodes,
+  };
+}
+
 function sanitizeOptionalString(value: unknown): string | undefined {
   if (typeof value !== 'string') return undefined;
   const trimmed = value.trim();
@@ -264,6 +343,7 @@ export function normalizeRicercheEntry(
   const linkedEventIds = sanitizeStringArray(obj.linkedEventIds);
   const linkedEventsNote = sanitizeOptionalString(obj.linkedEventsNote);
   const images = sanitizeImages(obj.images);
+  const conceptMap = sanitizeConceptMap(obj.conceptMap);
 
   return {
     id,
@@ -275,6 +355,7 @@ export function normalizeRicercheEntry(
     ...(mediaUrl ? { mediaUrl } : {}),
     ...(mediaCaption ? { mediaCaption } : {}),
     ...(images ? { images } : {}),
+    ...(conceptMap ? { conceptMap } : {}),
     ...(sourceRef ? { sourceRef } : {}),
     ...(routeOrRegion ? { routeOrRegion } : {}),
     ...(roleOrEpoch ? { roleOrEpoch } : {}),
@@ -447,6 +528,14 @@ export function filterRicercheEntries(
       const imagesText = (entry.images ?? [])
         .map((img) => `${img.name} ${img.caption ?? ''}`)
         .join(' ');
+      const conceptMapText = entry.conceptMap
+        ? [
+            entry.conceptMap.centerImageName ?? '',
+            ...entry.conceptMap.nodes.map(
+              (node) => `${node.title} ${node.description}`
+            ),
+          ].join(' ')
+        : '';
       const haystack = [
         RICERCHE_CATEGORY_MAP[entry.category].label,
         entry.title,
@@ -456,6 +545,7 @@ export function filterRicercheEntries(
         entry.mediaUrl ?? '',
         entry.mediaCaption ?? '',
         imagesText,
+        conceptMapText,
         entry.sourceRef ?? '',
         entry.routeOrRegion ?? '',
         entry.roleOrEpoch ?? '',

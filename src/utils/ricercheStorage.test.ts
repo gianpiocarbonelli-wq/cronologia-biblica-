@@ -269,3 +269,156 @@ test('multi-image validation, normalization, JSON round-trip, and caption search
   assert.equal(sanitizeDownloadFilename('Mappa / Esodo?.png', samplePng), 'Mappa _ Esodo_.png');
 });
 
+test('conceptMap creation, clamping, unsafe image rejection, JSON round-trip, and node search work properly', async () => {
+  const {
+    createEmptyConceptMap,
+    createNextConceptMapNode,
+    autoArrangeConceptMapNodes,
+  } = await import('./ricercheConceptMap.ts');
+
+  const empty = createEmptyConceptMap();
+  assert.equal(empty.nodes.length, 10);
+  for (const node of empty.nodes) {
+    assert.ok(node.x >= 4 && node.x <= 96, `node x out of bounds: ${node.x}`);
+    assert.ok(node.y >= 4 && node.y <= 96, `node y out of bounds: ${node.y}`);
+    assert.ok(node.targetX >= 4 && node.targetX <= 96, `targetX out of bounds: ${node.targetX}`);
+    assert.ok(node.targetY >= 4 && node.targetY <= 96, `targetY out of bounds: ${node.targetY}`);
+  }
+
+  const node11 = createNextConceptMapNode(empty.nodes);
+  assert.equal(empty.nodes.length, 10);
+  assert.ok(node11.x >= 4 && node11.x <= 96);
+  assert.ok(node11.y >= 4 && node11.y <= 96);
+
+  const arranged10 = autoArrangeConceptMapNodes(empty.nodes);
+  assert.equal(arranged10.length, 10);
+  const arranged12 = autoArrangeConceptMapNodes([
+    ...empty.nodes,
+    node11,
+    createNextConceptMapNode([...empty.nodes, node11]),
+  ]);
+  assert.equal(arranged12.length, 12);
+  for (const node of arranged12) {
+    assert.ok(node.x >= 4 && node.x <= 96);
+    assert.ok(node.y >= 4 && node.y <= 96);
+  }
+
+  const samplePng =
+    'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
+
+  const normalized = normalizeRicercheEntry({
+    id: 'cm_1',
+    category: 'descrizioni',
+    title: 'Tabernacolo nel deserto',
+    personalNotes: '',
+    tags: [],
+    conceptMap: {
+      centerImage: samplePng,
+      centerImageName: 'tabernacolo.png',
+      centerScale: 999,
+      centerOffsetX: -500,
+      centerOffsetY: 500,
+      showArrows: true,
+      arrowColor: 'not-a-color',
+      nodes: [
+        {
+          id: 'n1',
+          title: "Arca dell'Alleanza",
+          description: 'Dettaglio storico nel Santissimo',
+          x: -20,
+          y: 150,
+          targetX: 200,
+          targetY: -5,
+          secondaryImage: 'javascript:alert(1)',
+          arrowColor: '#1E3A8A',
+        },
+        {
+          id: 'n2',
+          title: 'Altare di rame',
+          description: 'Cortile esterno',
+          x: 20,
+          y: 80,
+          targetX: 40,
+          targetY: 60,
+          secondaryImage: 'https://example.org/altare.jpg',
+        },
+        {
+          id: 'n3',
+          title: 'Candeliere',
+          description: 'Oro battuto',
+          x: 80,
+          y: 50,
+          targetX: 60,
+          targetY: 50,
+          secondaryImage: 'data:text/html;base64,PHNjcmlwdD4=',
+        },
+      ],
+    },
+  });
+
+  assert.ok(normalized?.conceptMap);
+  const cm = normalized!.conceptMap!;
+  assert.equal(cm.centerImage, samplePng);
+  assert.equal(cm.centerScale, 180);
+  assert.equal(cm.centerOffsetX, -40);
+  assert.equal(cm.centerOffsetY, 40);
+  assert.equal(cm.arrowColor, '#1E3A8A');
+  assert.equal(cm.nodes.length, 3);
+  assert.equal(cm.nodes[0].x, 4);
+  assert.equal(cm.nodes[0].y, 96);
+  assert.equal(cm.nodes[0].targetX, 96);
+  assert.equal(cm.nodes[0].targetY, 4);
+  assert.equal(cm.nodes[0].secondaryImage, undefined);
+  assert.equal(cm.nodes[0].arrowColor, '#1E3A8A');
+  assert.equal(cm.nodes[1].secondaryImage, 'https://example.org/altare.jpg');
+  assert.equal(cm.nodes[2].secondaryImage, undefined);
+
+  // Reject unsafe centerImage too
+  const badCenter = normalizeRicercheEntry({
+    id: 'cm_bad',
+    category: 'mappe',
+    title: 'Bad center',
+    conceptMap: {
+      centerImage: 'javascript:alert(1)',
+      nodes: [],
+    },
+  });
+  assert.equal(badCenter?.conceptMap?.centerImage, undefined);
+
+  // JSON import/export round-trip
+  const imported = validateImportedRicercheJson({
+    library: 'Ricerche',
+    version: 2,
+    entries: [normalized],
+  });
+  assert.equal(imported.ok, true);
+  if (imported.ok) {
+    assert.equal(imported.entries[0].conceptMap?.nodes.length, 3);
+    assert.equal(
+      filterRicercheEntries(imported.entries, {
+        category: 'ALL',
+        query: "Arca dell'Alleanza",
+        tagLabel: 'ALL',
+      }).length,
+      1
+    );
+    assert.equal(
+      filterRicercheEntries(imported.entries, {
+        category: 'descrizioni',
+        query: 'Santissimo',
+        tagLabel: 'ALL',
+      }).length,
+      1
+    );
+    assert.equal(
+      filterRicercheEntries(imported.entries, {
+        category: 'mappe',
+        query: 'Santissimo',
+        tagLabel: 'ALL',
+      }).length,
+      0
+    );
+  }
+});
+
+
