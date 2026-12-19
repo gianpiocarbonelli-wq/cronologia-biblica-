@@ -19,6 +19,7 @@ import {
 } from 'lucide-react';
 import type { ActiveMode } from '../types/timeline';
 import type { AuthServiceResult, AuthSession } from '../types/auth';
+import { AppUpdateButton } from './AppUpdateButton';
 import { PWAInstallButton } from './PWAInstallButton';
 import { UserProfileMenu } from './UserProfileMenu';
 
@@ -209,6 +210,7 @@ export function TopNav({
             </button>
           )}
 
+          <AppUpdateButton />
           <PWAInstallButton />
 
           {(activeMode === 'media' || activeMode === 'ricerche') &&
