@@ -38,6 +38,9 @@ import { ResponsiveDrawerSheet } from './components/ResponsiveDrawerSheet';
 import { TimelineEventDetails } from './components/TimelineEventDetails';
 import { BibbiaMediaView } from './components/BibbiaMediaView';
 import { RicercheView } from './components/RicercheView';
+import { AuthModal } from './components/AuthModal';
+import type { AuthSession, AuthSettings } from './types/auth';
+import { authService } from './utils/authService';
 
 const STORAGE_EVENTS_V1_KEY = 'cronologia_biblica_events_v1';
 const STORAGE_EVENTS_KEY = 'cronologia_biblica_events_v2';
@@ -162,6 +165,16 @@ export default function App() {
   const [mediaAddSignal, setMediaAddSignal] = useState(0);
   const [ricercheAddSignal, setRicercheAddSignal] = useState(0);
   const [isDesktopExpanded, setIsDesktopExpanded] = useState(false);
+
+  // Isolated optional authentication state (never blocks data access)
+  const [authSession, setAuthSession] = useState<AuthSession | null>(() =>
+    authService.loadSession()
+  );
+  const [authSettings, setAuthSettings] = useState<AuthSettings>(() =>
+    authService.loadSettings()
+  );
+  const [authModalOpen, setAuthModalOpen] = useState(false);
+  const [authNotice, setAuthNotice] = useState<string | null>(null);
 
   const isFirstRender = useRef(true);
 
@@ -307,7 +320,19 @@ export default function App() {
     setExpandedIds({});
   };
 
+  const isGuestLocked = authSettings.guestEditLockEnabled && !authSession;
+
+  const requireAuthForMutation = (): boolean => {
+    if (!isGuestLocked) return true;
+    setAuthNotice(
+      'Le modifiche sono protette dal blocco ospite. Accedi con il tuo account locale per modificare, aggiungere o eliminare dati.'
+    );
+    setAuthModalOpen(true);
+    return false;
+  };
+
   const handleUpdatePersonalNotes = (id: string, notes: string) => {
+    if (!requireAuthForMutation()) return;
     setEvents((prev) =>
       prev.map((ev) => (ev.id === id ? { ...ev, personalNotes: notes } : ev))
     );
@@ -317,19 +342,32 @@ export default function App() {
     id: string,
     patch: TimelineEditableDetailsPatch
   ) => {
+    if (!requireAuthForMutation()) return;
     setEvents((prev) =>
       prev.map((ev) => (ev.id === id ? { ...ev, ...patch } : ev))
     );
   };
 
   const handleOpenCreateModal = () => {
+    if (!requireAuthForMutation()) return;
     setEditingEvent(null);
     setEditorOpen(true);
   };
 
   const handleOpenEditModal = (ev: ComputedTimelineEvent) => {
+    if (!requireAuthForMutation()) return;
     setEditingEvent(ev);
     setEditorOpen(true);
+  };
+
+  const handleRequestDelete = (ev: ComputedTimelineEvent) => {
+    if (!requireAuthForMutation()) return;
+    setDeleteTarget(ev);
+  };
+
+  const handleRequestReset = () => {
+    if (!requireAuthForMutation()) return;
+    setResetConfirmOpen(true);
   };
 
   const handleSaveEvent = (saved: TimelineEvent) => {
@@ -380,6 +418,7 @@ export default function App() {
   };
 
   const handleImportJsonFile = (file: File) => {
+    if (!requireAuthForMutation()) return;
     setImportError(null);
     const reader = new FileReader();
     reader.onload = () => {
@@ -440,8 +479,14 @@ export default function App() {
         activeMode={activeMode}
         onChangeMode={setActiveMode}
         onAddEvent={handleOpenCreateModal}
-        onAddMedia={() => setMediaAddSignal((n) => n + 1)}
-        onAddRicerche={() => setRicercheAddSignal((n) => n + 1)}
+        onAddMedia={() => {
+          if (!requireAuthForMutation()) return;
+          setMediaAddSignal((n) => n + 1);
+        }}
+        onAddRicerche={() => {
+          if (!requireAuthForMutation()) return;
+          setRicercheAddSignal((n) => n + 1);
+        }}
         theme={prefs.theme}
         onToggleTheme={() =>
           setPrefs((p) => ({
@@ -452,10 +497,65 @@ export default function App() {
         saveStatusText={saveStatusText}
         onExportJson={handleExportJson}
         onImportJsonFile={handleImportJsonFile}
-        onRequestReset={() => setResetConfirmOpen(true)}
+        onRequestReset={handleRequestReset}
         isDesktopExpanded={isDesktopExpanded}
         onToggleDesktopExpanded={() => setIsDesktopExpanded((v) => !v)}
+        authSession={authSession}
+        guestEditLockEnabled={authSettings.guestEditLockEnabled}
+        onOpenAuthModal={() => {
+          setAuthNotice(null);
+          setAuthModalOpen(true);
+        }}
+        onLogout={() => {
+          authService.logout();
+          setAuthSession(null);
+        }}
+        onUpdateDisplayName={(newName) => {
+          if (!authSession) {
+            return { ok: false, error: 'Nessuna sessione attiva.' };
+          }
+          const res = authService.updateDisplayName(authSession.userId, newName);
+          if (res.ok && res.data) {
+            setAuthSession(res.data);
+          }
+          return res;
+        }}
+        onChangePassword={async (input) => {
+          if (!authSession) {
+            return { ok: false, error: 'Nessuna sessione attiva.' };
+          }
+          return authService.changePassword({
+            userId: authSession.userId,
+            ...input,
+          });
+        }}
+        onToggleGuestEditLock={(enabled) => {
+          const next = { guestEditLockEnabled: enabled };
+          const res = authService.saveSettings(next);
+          if (res.ok && res.data) {
+            setAuthSettings(res.data);
+          }
+        }}
       />
+
+      {isGuestLocked && (
+        <div
+          data-testid="guest-lock-banner"
+          className="print:hidden border-b border-[#B45309]/25 bg-[#FEF3C7]/60 px-3 py-1.5 text-center text-xs text-[#78350F] dark:border-[#D97706]/30 dark:bg-[#D97706]/12 dark:text-[#FCD34D]"
+        >
+          <span>Modalità lettura ospite attiva: le modifiche sono bloccate. </span>
+          <button
+            type="button"
+            onClick={() => {
+              setAuthNotice(null);
+              setAuthModalOpen(true);
+            }}
+            className="font-semibold underline hover:no-underline cursor-pointer"
+          >
+            Accedi per sbloccare
+          </button>
+        </div>
+      )}
 
       <main className="min-w-0 flex-1">
         {activeMode === 'timeline' && (
@@ -557,7 +657,7 @@ export default function App() {
                         </button>
                         <button
                           type="button"
-                          onClick={() => setResetConfirmOpen(true)}
+                          onClick={handleRequestReset}
                           className="inline-flex items-center gap-2 rounded-md border border-[#E5DFD3] px-4 py-2 text-sm font-medium text-[#1C1917] hover:bg-[#F2EEE6] dark:border-[#2A313C] dark:text-[#F3F0E8] cursor-pointer"
                         >
                           <RotateCcw className="h-4 w-4" aria-hidden="true" />
@@ -589,7 +689,7 @@ export default function App() {
                           setVerticalDrawerEventId(selected.id)
                         }
                         onEdit={handleOpenEditModal}
-                        onDelete={setDeleteTarget}
+                        onDelete={handleRequestDelete}
                         onUpdatePersonalNotes={handleUpdatePersonalNotes}
                         onUpdateEventFields={handleUpdateEventFields}
                         onSelectTagFilter={(label) =>
@@ -611,7 +711,7 @@ export default function App() {
                     expandedIds={expandedIds}
                     onToggleExpand={handleToggleExpand}
                     onEdit={handleOpenEditModal}
-                    onDelete={setDeleteTarget}
+                    onDelete={handleRequestDelete}
                     onUpdatePersonalNotes={handleUpdatePersonalNotes}
                     onUpdateEventFields={handleUpdateEventFields}
                     onSelectTagFilter={(label) =>
@@ -722,7 +822,7 @@ export default function App() {
                 </button>
                 <button
                   type="button"
-                  onClick={() => setDeleteTarget(verticalDrawerEvent)}
+                  onClick={() => handleRequestDelete(verticalDrawerEvent)}
                   aria-label={`Elimina "${verticalDrawerEvent.title}"`}
                   className="inline-flex min-h-[40px] items-center gap-1.5 rounded-md border border-[#E5DFD3] bg-[#FFFFFF] px-3 py-1.5 text-xs font-medium text-[#9A3412] hover:bg-[#9A3412]/10 dark:border-[#2A313C] dark:bg-[#0D1117] dark:text-[#FDBA74] dark:hover:bg-[#EA580C]/15 transition-colors cursor-pointer"
                 >
@@ -793,6 +893,20 @@ export default function App() {
         danger
         onConfirm={handleConfirmReset}
         onCancel={() => setResetConfirmOpen(false)}
+      />
+
+      <AuthModal
+        isOpen={authModalOpen}
+        notice={authNotice}
+        onClose={() => {
+          setAuthModalOpen(false);
+          setAuthNotice(null);
+        }}
+        onAuthenticated={(session) => {
+          setAuthSession(session);
+          setAuthModalOpen(false);
+          setAuthNotice(null);
+        }}
       />
     </div>
   );

@@ -6,6 +6,7 @@ import {
   Download,
   FolderSearch,
   GraduationCap,
+  LogIn,
   Maximize2,
   Minimize2,
   Moon,
@@ -17,7 +18,9 @@ import {
   Upload,
 } from 'lucide-react';
 import type { ActiveMode } from '../types/timeline';
+import type { AuthServiceResult, AuthSession } from '../types/auth';
 import { PWAInstallButton } from './PWAInstallButton';
+import { UserProfileMenu } from './UserProfileMenu';
 
 interface TopNavProps {
   activeMode: ActiveMode;
@@ -33,6 +36,17 @@ interface TopNavProps {
   onRequestReset: () => void;
   isDesktopExpanded?: boolean;
   onToggleDesktopExpanded?: () => void;
+  authSession: AuthSession | null;
+  guestEditLockEnabled: boolean;
+  onOpenAuthModal: () => void;
+  onLogout: () => void;
+  onUpdateDisplayName: (newName: string) => AuthServiceResult<AuthSession>;
+  onChangePassword: (input: {
+    currentPassword: string;
+    newPassword: string;
+    confirmPassword: string;
+  }) => Promise<AuthServiceResult<undefined>>;
+  onToggleGuestEditLock: (enabled: boolean) => void;
 }
 
 const NAV_MODES: {
@@ -78,6 +92,13 @@ export function TopNav({
   onRequestReset,
   isDesktopExpanded = false,
   onToggleDesktopExpanded,
+  authSession,
+  guestEditLockEnabled,
+  onOpenAuthModal,
+  onLogout,
+  onUpdateDisplayName,
+  onChangePassword,
+  onToggleGuestEditLock,
 }: TopNavProps) {
   const [menuOpen, setMenuOpen] = useState(false);
   const menuContainerRef = useRef<HTMLDivElement | null>(null);
@@ -310,6 +331,29 @@ export function TopNav({
                 </div>
               )}
             </div>
+          )}
+
+          {authSession ? (
+            <UserProfileMenu
+              session={authSession}
+              guestEditLockEnabled={guestEditLockEnabled}
+              onUpdateDisplayName={onUpdateDisplayName}
+              onChangePassword={onChangePassword}
+              onToggleGuestEditLock={onToggleGuestEditLock}
+              onLogout={onLogout}
+            />
+          ) : (
+            <button
+              type="button"
+              onClick={onOpenAuthModal}
+              aria-label="Accedi"
+              title="Accedi o crea un account locale (opzionale)"
+              data-testid="header-login-btn"
+              className="inline-flex min-h-[36px] min-w-[36px] items-center justify-center gap-1.5 rounded-md border border-[#E5DFD3] bg-[#FFFFFF] px-2 sm:px-2.5 py-1 text-xs font-semibold text-[#1E3A8A] hover:bg-[#F2EEE6] active:scale-[0.97] dark:border-[#2A313C] dark:bg-[#161B22] dark:text-[#FCD34D] dark:hover:bg-[#212834] transition-all duration-150 whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1E3A8A] dark:focus-visible:outline-[#FBBF24]"
+            >
+              <LogIn className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              <span className="hidden sm:inline">Accedi</span>
+            </button>
           )}
         </div>
       </div>
