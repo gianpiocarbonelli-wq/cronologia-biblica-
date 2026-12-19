@@ -4,6 +4,7 @@ import {
   Clock,
   Columns2,
   Download,
+  FolderSearch,
   GraduationCap,
   Maximize2,
   Minimize2,
@@ -23,6 +24,7 @@ interface TopNavProps {
   onChangeMode: (mode: ActiveMode) => void;
   onAddEvent: () => void;
   onAddMedia?: () => void;
+  onAddRicerche?: () => void;
   theme?: 'light' | 'dark';
   onToggleTheme?: () => void;
   saveStatusText: string;
@@ -54,6 +56,12 @@ const NAV_MODES: {
     shortLabel: 'Bibbia Media',
     Icon: BookMarked,
   },
+  {
+    id: 'ricerche',
+    label: 'Ricerche',
+    shortLabel: 'Ricerche',
+    Icon: FolderSearch,
+  },
 ];
 
 export function TopNav({
@@ -61,6 +69,7 @@ export function TopNav({
   onChangeMode,
   onAddEvent,
   onAddMedia,
+  onAddRicerche,
   theme,
   onToggleTheme,
   saveStatusText,
@@ -181,44 +190,55 @@ export function TopNav({
 
           <PWAInstallButton />
 
-          {activeMode === 'media' && onToggleTheme && (
-            <button
-              type="button"
-              onClick={onToggleTheme}
-              aria-label={
-                theme === 'dark' ? 'Attiva tema chiaro' : 'Attiva tema scuro'
-              }
-              title={
-                theme === 'dark' ? 'Attiva tema chiaro' : 'Attiva tema scuro'
-              }
-              className="inline-flex min-h-[36px] min-w-[36px] items-center justify-center rounded-md border border-[#E5DFD3] bg-[#FFFFFF] text-[#44403C] hover:bg-[#F2EEE6] active:scale-[0.97] dark:border-[#2A313C] dark:bg-[#161B22] dark:text-[#CBD5E1] dark:hover:bg-[#212834] transition-all duration-150 cursor-pointer"
-            >
-              {theme === 'dark' ? (
-                <Sun className="h-4 w-4 text-[#FBBF24]" aria-hidden="true" />
-              ) : (
-                <Moon className="h-4 w-4 text-[#1E3A8A]" aria-hidden="true" />
-              )}
-            </button>
-          )}
+          {(activeMode === 'media' || activeMode === 'ricerche') &&
+            onToggleTheme && (
+              <button
+                type="button"
+                onClick={onToggleTheme}
+                aria-label={
+                  theme === 'dark' ? 'Attiva tema chiaro' : 'Attiva tema scuro'
+                }
+                title={
+                  theme === 'dark' ? 'Attiva tema chiaro' : 'Attiva tema scuro'
+                }
+                className="inline-flex min-h-[36px] min-w-[36px] items-center justify-center rounded-md border border-[#E5DFD3] bg-[#FFFFFF] text-[#44403C] hover:bg-[#F2EEE6] active:scale-[0.97] dark:border-[#2A313C] dark:bg-[#161B22] dark:text-[#CBD5E1] dark:hover:bg-[#212834] transition-all duration-150 cursor-pointer"
+              >
+                {theme === 'dark' ? (
+                  <Sun className="h-4 w-4 text-[#FBBF24]" aria-hidden="true" />
+                ) : (
+                  <Moon className="h-4 w-4 text-[#1E3A8A]" aria-hidden="true" />
+                )}
+              </button>
+            )}
 
           <button
             type="button"
             onClick={
-              activeMode === 'media' && onAddMedia ? onAddMedia : onAddEvent
+              activeMode === 'ricerche' && onAddRicerche
+                ? onAddRicerche
+                : activeMode === 'media' && onAddMedia
+                ? onAddMedia
+                : onAddEvent
             }
             aria-label={
-              activeMode === 'media'
+              activeMode === 'ricerche'
+                ? 'Aggiungi scheda in Ricerche'
+                : activeMode === 'media'
                 ? 'Aggiungi risorsa a Bibbia Media'
                 : 'Aggiungi Evento'
             }
             className="inline-flex min-h-[36px] items-center gap-1 rounded-md bg-[#1E3A8A] px-2.5 sm:px-3 py-1.5 text-xs font-semibold text-white shadow-xs hover:bg-[#172E6E] active:scale-[0.97] dark:bg-[#D97706] dark:text-[#0D1117] dark:hover:bg-[#F59E0B] transition-all duration-150 whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1E3A8A] dark:focus-visible:outline-[#FBBF24]"
           >
             <Plus className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-            <span>{activeMode === 'media' ? 'Nuova Scheda' : 'Aggiungi'}</span>
+            <span>
+              {activeMode === 'media' || activeMode === 'ricerche'
+                ? 'Nuova Scheda'
+                : 'Aggiungi'}
+            </span>
           </button>
 
           {/* Compact "⋮" Archive Dropdown for Cronologia (Export, Import, Reset) */}
-          {activeMode !== 'media' && (
+          {activeMode !== 'media' && activeMode !== 'ricerche' && (
             <div ref={menuContainerRef} className="relative">
               <button
                 type="button"

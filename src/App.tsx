@@ -37,6 +37,7 @@ import { ErrorBoundary } from './components/ErrorBoundary';
 import { ResponsiveDrawerSheet } from './components/ResponsiveDrawerSheet';
 import { TimelineEventDetails } from './components/TimelineEventDetails';
 import { BibbiaMediaView } from './components/BibbiaMediaView';
+import { RicercheView } from './components/RicercheView';
 
 const STORAGE_EVENTS_V1_KEY = 'cronologia_biblica_events_v1';
 const STORAGE_EVENTS_KEY = 'cronologia_biblica_events_v2';
@@ -159,6 +160,7 @@ export default function App() {
   );
   const [resetConfirmOpen, setResetConfirmOpen] = useState(false);
   const [mediaAddSignal, setMediaAddSignal] = useState(0);
+  const [ricercheAddSignal, setRicercheAddSignal] = useState(0);
   const [isDesktopExpanded, setIsDesktopExpanded] = useState(false);
 
   const isFirstRender = useRef(true);
@@ -439,6 +441,7 @@ export default function App() {
         onChangeMode={setActiveMode}
         onAddEvent={handleOpenCreateModal}
         onAddMedia={() => setMediaAddSignal((n) => n + 1)}
+        onAddRicerche={() => setRicercheAddSignal((n) => n + 1)}
         theme={prefs.theme}
         onToggleTheme={() =>
           setPrefs((p) => ({
@@ -655,6 +658,16 @@ export default function App() {
           <ErrorBoundary sectionTitle="Bibbia Media">
             <BibbiaMediaView
               externalOpenAddSignal={mediaAddSignal}
+              isDesktopExpanded={isDesktopExpanded}
+            />
+          </ErrorBoundary>
+        )}
+
+        {activeMode === 'ricerche' && (
+          <ErrorBoundary sectionTitle="Ricerche">
+            <RicercheView
+              timelineEvents={computedEvents}
+              externalOpenAddSignal={ricercheAddSignal}
               isDesktopExpanded={isDesktopExpanded}
             />
           </ErrorBoundary>
